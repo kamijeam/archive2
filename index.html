@@ -68,6 +68,8 @@
       .box.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
       .box h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 1.55; color: #f5f5f7; }
       .box p { margin: 0; }
+      .box { touch-action: pan-y; }
+      .box .in { will-change: transform, opacity; }
       /* jump to that moment in the video */
       .box .jump {
         display: inline-flex; align-items: center; gap: 7px;
@@ -336,7 +338,7 @@
           rotateBy(vx, vy); vx *= 0.965; vy *= 0.965;
         }
         /* drift: eases in over 1.5 s once nobody has touched it for 3 s, always around the vertical */
-        var idle = down ? 0 : clamp01((now - lastTouch - (genre ? 1200 : 3000)) / 1500);
+        var idle = down || (genre && sel >= 0) ? 0 : clamp01((now - lastTouch - (genre ? 1200 : 3000)) / 1500);
         drift += ((REDUCE ? 0 : idle * (genre ? 0.16 : 0.11)) - drift) * 0.05;
         if (!turn && drift > 0.001) {
           /* in a genre the spiral turns on its own upright axis, like a slow turntable */
@@ -503,14 +505,87 @@
           if (dist <= Math.max(18, q.r + 12) && d < bd) { bd = d; best = q.i; }
         }
         if (best < 0) { closeBox(); return; }
-        sel = best;
-        var p = P[best];
-        box.innerHTML = (p[4] ? '<h3>' + esc(p[4]) + '</h3>' : '') + '<p>' + esc(p[5]) + '</p>' +
+        openPoint(best, 0);
+      }
+      function boxHTML(p) {
+        return (p[4] ? '<h3>' + esc(p[4]) + '</h3>' : '') + '<p>' + esc(p[5]) + '</p>' +
           (p[9] ? '<a class="jump" target="_blank" rel="noopener" href="' + esc(p[9]) + '">' +
                   '<svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>' + esc(p[10]) + '</a>' : '');
-        box.scrollTop = 0;
-        box.classList.add('show');
       }
+      /* open a point; dir = +1 (newer, slides in from the right) / -1 (older) / 0 (plain open) */
+      var swapT = 0;
+      function openPoint(i, dir) {
+        sel = i;
+        clearTimeout(swapT);
+        var old = box.querySelector('.in');
+        if (!dir || !old || !box.classList.contains('show')) {
+          box.innerHTML = '<div class="in">' + boxHTML(P[i]) + '</div>';
+          box.scrollTop = 0;
+          box.classList.add('show');
+        } else {
+          old.style.transition = 'transform 0.18s cubic-bezier(0.4, 0, 1, 1), opacity 0.18s ease';
+          old.style.transform = 'translateX(' + (-dir * 48) + 'px)';
+          old.style.opacity = 0;
+          swapT = setTimeout(function () {
+            if (sel !== i) return;
+            box.innerHTML = '<div class="in" style="transform:translateX(' + (dir * 48) + 'px);opacity:0">' + boxHTML(P[i]) + '</div>';
+            box.scrollTop = 0;
+            var n = box.querySelector('.in');
+            n.offsetWidth;
+            n.style.transition = 'transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.42s ease';
+            n.style.transform = 'none';
+            n.style.opacity = 1;
+          }, 170);
+        }
+        if (genre) focusPoint(i);
+      }
+      /* the next / previous note in time within the chosen genre */
+      function neighbour(i, step) {
+        var ch = genre ? CHAIN[genre] : null;
+        if (!ch) return -1;
+        for (var k = ch.indexOf(i) + step; k >= 0 && k < ch.length; k += step) if (P[ch[k]][5]) return ch[k];
+        return -1;
+      }
+      /* turn the spiral so the open point comes round to the front */
+      function focusPoint(i) {
+        var o = MOV[i] ? MOV[i].to : POS[i];
+        var a = Math.atan2(o[2], o[0]) - Math.PI / 2;
+        var target = mul(axisRot(1, 0, 0, TILT_G), axisRot(0, 1, 0, a));
+        turn = { from: toQ(M), to: toQ(target), start: performance.now(), dur: REDUCE ? 1 : 800 };
+        vx = vy = 0; drift = 0;
+      }
+
+      /* swipe the box sideways: left = newer, right = older */
+      var bx = null;
+      box.addEventListener('pointerdown', function (e) {
+        bx = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, h: false };
+      });
+      box.addEventListener('pointermove', function (e) {
+        if (!bx || bx.id !== e.pointerId || !genre) return;
+        var dx = e.clientX - bx.x, dy = e.clientY - bx.y;
+        if (!bx.h) {
+          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            bx.h = true;
+            try { box.setPointerCapture(e.pointerId); } catch (err) {}
+          } else return;
+        }
+        bx.dx = dx;
+        var nx = neighbour(sel, dx < 0 ? 1 : -1);
+        var pull = nx < 0 ? dx * 0.2 : dx * 0.6;
+        var c = box.querySelector('.in');
+        if (c) { c.style.transition = 'none'; c.style.transform = 'translateX(' + pull + 'px)'; c.style.opacity = 1 - Math.min(0.6, Math.abs(pull) / 240); }
+      });
+      function boxUp(e) {
+        if (!bx || bx.id !== e.pointerId) return;
+        var b = bx; bx = null;
+        if (!b.h) return;
+        var nx = Math.abs(b.dx) > 48 ? neighbour(sel, b.dx < 0 ? 1 : -1) : -1;
+        if (nx >= 0) { openPoint(nx, b.dx < 0 ? 1 : -1); return; }
+        var c = box.querySelector('.in');
+        if (c) { c.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s ease'; c.style.transform = 'none'; c.style.opacity = 1; }
+      }
+      box.addEventListener('pointerup', boxUp);
+      box.addEventListener('pointercancel', boxUp);
 
       window.addEventListener('resize', resize);
       resize();
