@@ -20,12 +20,12 @@
         left: 0; right: 0;
         bottom: calc(6px + env(safe-area-inset-bottom));
         height: 66px;
-        perspective: 900px;
-        perspective-origin: 50% 30%;
+        perspective: 640px;
+        perspective-origin: 50% 0%;
         touch-action: none;
         cursor: grab;
       }
-      .drum .ring { position: absolute; left: 0; right: 0; top: 20px; height: 40px; transform-style: preserve-3d; pointer-events: none; }
+      .drum .ring { position: absolute; left: 0; right: 0; top: 20px; height: 40px; transform-style: preserve-3d; }
       .drum span {
         position: absolute;
         left: 50%; top: 0;
@@ -89,9 +89,9 @@
         LAY.forEach(function (q) {
           var d = byTitle[TITLES[q[4]]];
           if (!d) return;
-          if (q[5] < 0) { P.push([q[0], q[1], q[2], q[3], d.title, d.flow, '']); return; }
+          if (q[5] < 0) { P.push([q[0], q[1], q[2], q[3], d.title, d.flow, '', q[4], -1]); return; }
           var e = d.entries[q[5]];
-          if (e) P.push([q[0], q[1], q[2], q[3], '', e.text, e.layer]);
+          if (e) P.push([q[0], q[1], q[2], q[3], '', e.text, e.layer, q[4], q[5]]);
         });
         start(P);
       });
@@ -115,11 +115,55 @@
 
       /* ---------- genre wheel: flick to turn it; the genre that stops in front is the filter ---------- */
       var mix = P.map(function () { return 1; });
+
+      /* ---------- timeline: the chosen genre leaves the cloud and lines up, oldest at the bottom,
+         newest at the top, on a slow spiral; "すべて" sends everything back ---------- */
+      var POS = P.map(function (p) { return [p[0], p[1], p[2]]; });
+      var MOV = P.map(function () { return null; });
+      function spiral(g) {
+        var idx = [];
+        for (var i = 0; i < P.length; i++) if (P[i][6] === g) idx.push(i);
+        /* titles are newest first, so a larger title index is older */
+        idx.sort(function (a, b) { return (P[b][7] - P[a][7]) || (P[a][8] - P[b][8]); });
+        var n = idx.length, out = {};
+        idx.forEach(function (i, k) {
+          var t = n > 1 ? k / (n - 1) : 0.5;
+          var a = t * Math.PI * 2 * 2.25;
+          out[i] = { pos: [Math.cos(a) * 0.62, -0.95 + t * 1.9, Math.sin(a) * 0.62], rank: t };
+        });
+        return out;
+      }
+      function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+      function arrange() {
+        var now = performance.now(), sp = genre ? spiral(genre) : {};
+        for (var i = 0; i < P.length; i++) {
+          /* the rest drift outward and fade, so the spiral stands on its own */
+          var out = genre ? 1.6 : 1;
+          var to = sp[i] ? sp[i].pos : [P[i][0] * out, P[i][1] * out, P[i][2] * out];
+          var cur = POS[i];
+          if (Math.abs(cur[0] - to[0]) + Math.abs(cur[1] - to[1]) + Math.abs(cur[2] - to[2]) < 1e-4) { MOV[i] = null; continue; }
+          /* points flow in one after another in time order; points going home leave together */
+          var delay = sp[i] ? sp[i].rank * 650 : 0;
+          MOV[i] = { from: cur.slice(), to: to, start: now + delay, dur: sp[i] ? 1150 : 900 };
+        }
+      }
+      function stepMoves(now) {
+        for (var i = 0; i < P.length; i++) {
+          var m = MOV[i];
+          if (!m) continue;
+          var t = Math.max(0, Math.min(1, (now - m.start) / m.dur));
+          var e = ease(t), lift = Math.sin(Math.PI * e) * 0.12;
+          POS[i][0] = m.from[0] + (m.to[0] - m.from[0]) * e;
+          POS[i][1] = m.from[1] + (m.to[1] - m.from[1]) * e + lift;
+          POS[i][2] = m.from[2] + (m.to[2] - m.from[2]) * e;
+          if (t >= 1) { POS[i] = m.to.slice(); MOV[i] = null; }
+        }
+      }
       function active(i) { return !genre || P[i][6] === genre; }
       var ITEMS = [['', 'すべて']].concat(GENRES.filter(function (g) {
         return P.some(function (p) { return p[6] === g[0]; });
       }));
-      var NI = ITEMS.length, STEP = 360 / NI, RAD = 165, PX = 70, TILT = 4;
+      var NI = ITEMS.length, STEP = 360 / NI, RAD = 165, PX = 70, TILT = 14;
       var els = ITEMS.map(function (g, k) {
         var s = document.createElement('span');
         s.textContent = g[1];
@@ -149,32 +193,32 @@
       function choose(k) {
         k = ((k % NI) + NI) % NI;
         chosen = k;
+        var was = genre;
         genre = ITEMS[k][0];
+        if (genre !== was) arrange();
         if (sel >= 0 && !active(sel)) closeBox();
         animate();
       }
-      /* like a fidget spinner: after release it glides and slows down smoothly,
-         and the glide is planned so that it ends exactly on a label (no bounce) */
-      var FR = 0.965;
-      function glideTo(target) {
-        rtarget = target;
-        rvel = (rtarget - rot) * (1 - FR);
-        choose(rtarget);
-      }
       function drumLoop() {
-        if (!rdrag && rtarget !== null) {
-          rot += rvel; rvel *= FR;
-          if (Math.abs(rtarget - rot) < 0.0015) { rot = rtarget; rvel = 0; placeDrum(); rrun = false; return; }
+        if (!rdrag) {
+          if (rtarget === null) {
+            rot += rvel; rvel *= 0.9;
+            if (Math.abs(rvel) < 0.05) { rtarget = Math.round(rot + rvel * 3); choose(rtarget); }
+          } else {
+            var d = rtarget - rot;
+            rvel = (rvel + d * 0.09) * 0.8;
+            rot += rvel;
+            if (Math.abs(d) < 0.002 && Math.abs(rvel) < 0.002) { rot = rtarget; rvel = 0; placeDrum(); rrun = false; return; }
+          }
         }
         placeDrum();
         requestAnimationFrame(drumLoop);
       }
       function runDrum() { if (!rrun) { rrun = true; requestAnimationFrame(drumLoop); } }
-      var dX = 0, dLast = 0, dT = 0, dMoved = false, dStart = 0, dId = null, dSpan = null;
+      var dX = 0, dLast = 0, dT = 0, dMoved = false, dStart = 0, dId = null;
       drum.addEventListener('pointerdown', function (e) {
         if (dId !== null) return;
         dId = e.pointerId;
-        dSpan = e.target.closest ? e.target.closest('span') : null;   /* remember it: after capture, pointerup targets the wheel */
         try { drum.setPointerCapture(e.pointerId); } catch (err) {}
         rdrag = true; rtarget = null; rvel = 0;
         dX = dLast = e.clientX; dT = performance.now(); dMoved = false; dStart = rot;
@@ -185,7 +229,7 @@
         if (Math.abs(e.clientX - dX) > 6) dMoved = true;
         if (!dMoved) return;
         var now = performance.now(), dt = Math.max(1, now - dT);
-        rvel = Math.max(-0.22, Math.min(0.22, -(e.clientX - dLast) / PX * 16 / dt));
+        rvel = Math.max(-0.35, Math.min(0.35, -(e.clientX - dLast) / PX * 16 / dt));
         dLast = e.clientX; dT = now;
         rot = dStart - (e.clientX - dX) / PX;
       });
@@ -193,13 +237,11 @@
         if (e.pointerId !== dId) return;
         dId = null; rdrag = false;
         if (!dMoved) {
-          var t = dSpan;
-          if (t) glideTo(Math.round(rot + wrap(+t.dataset.k - rot)));
-          else glideTo(Math.round(rot));
-        } else {
-          if (performance.now() - dT > 80) rvel = 0;
-          glideTo(Math.round(rot + rvel / (1 - FR)));
-        }
+          var t = e.target.closest ? e.target.closest('span') : null;
+          rvel = 0;
+          if (t) { var k = +t.dataset.k; rtarget = Math.round(rot + wrap(k - rot)); choose(k); }
+          else { rtarget = Math.round(rot); }
+        } else if (performance.now() - dT > 80) { rvel = 0; }
         runDrum();
       }
       drum.addEventListener('pointerup', drumUp);
@@ -262,9 +304,10 @@
         proj.length = 0;
         for (var i = 0; i < P.length; i++) {
           var p = P[i];
-          var x = M[0]*p[0] + M[1]*p[1] + M[2]*p[2];
-          var y = M[3]*p[0] + M[4]*p[1] + M[5]*p[2];
-          var z = M[6]*p[0] + M[7]*p[1] + M[8]*p[2];
+          var o = POS[i];
+          var x = M[0]*o[0] + M[1]*o[1] + M[2]*o[2];
+          var y = M[3]*o[0] + M[4]*o[1] + M[5]*o[2];
+          var z = M[6]*o[0] + M[7]*o[1] + M[8]*o[2];
           var f = F / (F - z);
           proj.push({ i: i, x: cx + x * sc * f, y: cy - y * sc * f, z: z,
                       r: (1.2 + p[3] * 4.4) * f * f * Math.sqrt(zoom) });
@@ -288,6 +331,7 @@
         if (!looping) { looping = true; requestAnimationFrame(loop); }
       }
       function loop(now) {
+        stepMoves(performance.now());
         for (var i = 0; i < P.length; i++) {
           var target = active(i) ? 1 : 0;
           if (mix[i] !== target) {
