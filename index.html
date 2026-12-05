@@ -406,6 +406,7 @@
           if (opened && performance.now() - openT < OPEN_GROW) {
             var pr = Math.hypot(P[i][0], P[i][1], P[i][2]);
             grow = pr > 0.02 ? clamp01(Math.hypot(o[0], o[1], o[2]) / pr) : mix[i];
+            grow *= grow;   /* stays tiny near the centre, grows in as it arrives */
           }
           proj.push({ i: i, x: cx + x * sc * f, y: cy - y * sc * f, z: z,
                       r: (P[i][3] ? 3.4 : 1.9) * Math.pow(f, 1.6) * Math.sqrt(zoom) * grow });
@@ -586,16 +587,6 @@
       drum.addEventListener('pointerup', drumUp);
       drum.addEventListener('pointercancel', drumUp);
       placeDrum();
-      /* once, on a first visit: the wheel turns a little and comes back, so it reads as something to turn */
-      try {
-        if (!REDUCE && !localStorage.getItem('a2-hint')) {
-          localStorage.setItem('a2-hint', '1');
-          (function later() {   /* counted from when the wheel appears */
-            if (!opened) { setTimeout(later, 300); return; }
-            setTimeout(function () { if (!rdrag && rtarget === null) { hint = performance.now(); runDrum(); } }, 1700);
-          })();
-        }
-      } catch (err) {}
 
       /* ---------- pointers on the cloud: one finger turns, two pinch, a short tap opens ---------- */
       var ptrs = {};
