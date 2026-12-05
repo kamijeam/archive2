@@ -116,8 +116,8 @@
       /* ---------- genre wheel: flick to turn it; the genre that stops in front is the filter ---------- */
       var mix = P.map(function () { return 1; });
 
-      /* ---------- timeline: the chosen genre leaves the cloud and lines up, oldest at the bottom,
-         newest at the top, on a slow spiral; "すべて" sends everything back ---------- */
+      /* ---------- timeline: the chosen genre gathers into a compact column ordered by time,
+         oldest at the bottom, newest at the top; "すべて" sends everything back ---------- */
       var POS = P.map(function (p) { return [p[0], p[1], p[2]]; });
       var MOV = P.map(function () { return null; });
       function spiral(g) {
@@ -128,8 +128,9 @@
         var n = idx.length, out = {};
         idx.forEach(function (i, k) {
           var t = n > 1 ? k / (n - 1) : 0.5;
-          var a = t * Math.PI * 2 * 2.25;
-          out[i] = { pos: [Math.cos(a) * 0.62, -0.95 + t * 1.9, Math.sin(a) * 0.62], rank: t };
+          /* keep each point's sideways place from the cloud (so neighbours stay neighbours),
+             pulled in tight; only the height is replaced by time, oldest at the bottom */
+          out[i] = { pos: [P[i][0] * 0.45, -0.5 + t * 1.0, P[i][2] * 0.45], rank: t };
         });
         return out;
       }
@@ -137,8 +138,8 @@
       function arrange() {
         var now = performance.now(), sp = genre ? spiral(genre) : {};
         for (var i = 0; i < P.length; i++) {
-          /* the rest drift outward and fade, so the spiral stands on its own */
-          var out = genre ? 1.6 : 1;
+          /* the rest stay where they are and only fade */
+          var out = 1;
           var to = sp[i] ? sp[i].pos : [P[i][0] * out, P[i][1] * out, P[i][2] * out];
           var cur = POS[i];
           if (Math.abs(cur[0] - to[0]) + Math.abs(cur[1] - to[1]) + Math.abs(cur[2] - to[2]) < 1e-4) { MOV[i] = null; continue; }
