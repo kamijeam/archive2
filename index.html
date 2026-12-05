@@ -412,7 +412,7 @@
         /* all: always turning, picking up again 1.2 s after a touch, even with a box open.
            genre: the spiral rests while a box is open. */
         var idle = down || (genre && sel >= 0) ? 0 : clamp01((now - lastTouch - 1200) / 1500);
-        drift += ((REDUCE ? 0 : idle * (genre ? 0.16 : 0.12)) - drift) * 0.05;
+        drift += ((REDUCE ? 0 : idle * (genre ? 0.16 : 0.15)) - drift) * 0.05;
         if (!turn && drift > 0.001) {
           var spd = drift * 3.2 / Math.min(W, H);
           /* in a genre the spiral turns on its own upright axis, like a slow turntable */
