@@ -92,7 +92,7 @@
         margin-top: 10px; min-height: 22px;
       }
       .box .date {
-        margin-left: auto;
+        margin-left: auto; margin-right: -0.08em;
         font-size: 11.5px; line-height: 1; letter-spacing: 0.08em;
         color: var(--muted);
         font-variant-numeric: tabular-nums;
@@ -102,18 +102,17 @@
       .box::-webkit-scrollbar { display: none; }
       .box .in { will-change: transform, opacity; }
       /* jump to that moment in the video */
+      /* a quiet caption, the same size as the date: the play mark sits on the text's left edge,
+         the date's last figure on its right edge; extra padding only widens the tap area */
       .box .jump {
-        display: inline-flex; align-items: center; gap: 7px;
-        padding: 5px 11px 5px 9px;
-        border-radius: 999px;
-        background: var(--chip);
-        color: var(--chip-ink); text-decoration: none;
-        font-size: 12.5px; line-height: 1; letter-spacing: 0.04em;
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 8px 14px 8px 0; margin: -8px 0;
+        color: var(--accent); text-decoration: none;
+        font-size: 11.5px; line-height: 1; letter-spacing: 0.08em;
         font-variant-numeric: tabular-nums;
-        transition: background 0.2s ease;
       }
-      .box .jump:active { filter: brightness(1.15); }
-      .box .jump svg { width: 8px; height: 10px; fill: currentColor; opacity: 0.85; }
+      .box .jump:active { opacity: 0.6; }
+      .box .jump svg { width: 6px; height: 7px; fill: currentColor; }
     </style>
   </head>
   <body>
@@ -225,13 +224,14 @@
         });
         return out;
       }
-      var DUR = REDUCE ? 1 : 800, STAGGER = REDUCE ? 0 : 250;
+      var DUR = REDUCE ? 1 : 800, STAGGER = REDUCE ? 0 : 250, BACK = 0.2;
       function arrange() {
         var now = performance.now(), col = genre ? column(genre) : {};
         for (var i = 0; i < P.length; i++) {
           var c = col[i];
           var to = c ? c.pos : [P[i][0], P[i][1], P[i][2]];
-          tween(i, to, active(i) ? 1 : 0, c ? c.rank * STAGGER : 0, DUR, now);
+          /* the other genres stay behind as a faint, loose cloud with their threads, not wiped out */
+          tween(i, to, active(i) ? 1 : BACK, c ? c.rank * STAGGER : 0, DUR, now);
         }
         line = { v: line.v, from: line.v, to: genre ? LINE_SEL : LINE_ALL, start: now, dur: DUR + STAGGER };
         if (genre) faceFront();
