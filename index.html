@@ -330,7 +330,8 @@
       function liftTarget() {
         if (sel < 0) return 0;
         var top = box.offsetTop || H * 0.55;
-        return Math.max(0, (H / 2 - 24) - (top / 2 + 8));
+        /* the ball sits a little below the middle of the space above the box, nearer the box */
+        return Math.max(0, (H / 2 - 24) - top * 0.58);
       }
       function draw() {
         lift += (liftTarget() - lift) * 0.09;
