@@ -146,8 +146,8 @@
           }
         });
       });
-      /* choosing a genre: while its seam forms, the view turns straight to the first note on it
-         (the bottom of the seam) and that box opens, in one movement */
+      /* choosing a genre: while its spiral forms, the view turns straight to its oldest note
+         and that box opens, in one movement */
       var touched = false;
       function genreIntro(g) {
         if (!g) return;
@@ -192,8 +192,9 @@
         FADE[i] = { from: mix[i], to: a, start: now + delay, dur: dur };
       }
 
-      /* each genre's notes as one thin thread (first sorted oldest first; the seam below
-         then reorders them by place) */
+      /* the chosen genre gathers into a compact column ordered by time (oldest at the bottom);
+         each point keeps its sideways place, so neighbours stay neighbours */
+      /* each genre's notes, oldest first: drawn as one thin thread */
       var CHAIN = {};
       GENRES.forEach(function (g) {
         var idx = [];
@@ -201,45 +202,32 @@
         idx.sort(function (a, b) { return (P[b][7] - P[a][7]) || (P[a][8] - P[b][8]); });
         CHAIN[g[0]] = idx;
       });
-      /* each genre's thread follows one seam wound round the ball, bottom pole to top;
-         every note takes the stretch of seam nearest its own direction, so the thread runs in
-         order of place, and the genre hardly has to move to form it */
-      var SEAM = {}, SEAM_LAT = 1.2, SEAM_R = 0.62;
-      function seamTurns(n) { return Math.max(1.2, Math.min(3, n / 16)); }
-      Object.keys(CHAIN).forEach(function (g) {
-        var idx = CHAIN[g], n = idx.length, turns = seamTurns(n), U = {};
-        if (!n) return;
-        idx.forEach(function (i) {
-          var o = P[i], l = Math.hypot(o[0], o[1], o[2]) || 1;
-          var lat = Math.asin(Math.max(-1, Math.min(1, o[1] / l))), lon = Math.atan2(o[2], o[0]);
-          var u0 = clamp01((lat + SEAM_LAT) / (2 * SEAM_LAT));
-          var d = lon - u0 * turns * 2 * Math.PI; d = Math.atan2(Math.sin(d), Math.cos(d));
-          U[i] = clamp01(u0 + d / (turns * 2 * Math.PI));
-        });
-        var ord = idx.slice().sort(function (a, b) { return U[a] - U[b]; });
-        var u = ord.map(function (i) { return U[i]; }), gap = n > 1 ? 0.6 / (n - 1) : 0;
-        /* keep a little room between neighbours on the seam */
-        for (var it = 0; it < 60; it++) {
-          for (var k = 1; k < n; k++) {
-            var lack = gap - (u[k] - u[k - 1]);
-            if (lack > 0) { u[k - 1] -= lack / 2; u[k] += lack / 2; }
-          }
-          for (k = 0; k < n; k++) u[k] = clamp01(u[k]);
-        }
-        SEAM[g] = {}; ord.forEach(function (i, k) { SEAM[g][i] = u[k]; });
-        CHAIN[g] = ord;
-      });
       /* thread strength: faint for all genres, clear for the chosen one */
       var LINE_ALL = 0.065, LINE_SEL = 0.45;
       var line = { v: LINE_ALL, from: LINE_ALL, to: LINE_ALL, start: 0, dur: 1 };
       function column(g) {
-        var idx = CHAIN[g] || [], out = {}, turns = seamTurns(idx.length);
-        idx.forEach(function (i) {
-          var u = SEAM[g][i], lat = -SEAM_LAT + 2 * SEAM_LAT * u, lon = u * turns * 2 * Math.PI;
-          out[i] = { pos: [Math.cos(lat) * Math.cos(lon) * SEAM_R, Math.sin(lat) * SEAM_R, Math.cos(lat) * Math.sin(lon) * SEAM_R], rank: u };
+        var idx = CHAIN[g] || [], out = {};
+        /* the genre gathers into a ball nested inside the cloud: one spiral wound round it
+           from the bottom pole (oldest) to the top (newest), like the seam of a ball. Each note
+           keeps a little of where it was: its longitude leans toward its own direction in the
+           cloud (its meaning) and its depth follows its own shell (its age) */
+        var n = idx.length;
+        if (!n) return out;
+        var turns = Math.max(1.2, Math.min(3, n / 16));
+        var f0 = P[idx[0]], a0 = Math.atan2(f0[2], f0[0]);
+        idx.forEach(function (i, k) {
+          var u = n > 1 ? k / (n - 1) : 0.5;
+          var o = P[i], ol = Math.hypot(o[0], o[1], o[2]) || 1;
+          var lon = a0 + u * turns * 2 * Math.PI;
+          var own = Math.atan2(o[2], o[0]), dl = Math.atan2(Math.sin(own - lon), Math.cos(own - lon));
+          lon += dl * GW;
+          var lat = (-1.2 + 2.4 * u) + (o[1] / ol) * 0.12;
+          var r = 0.5 + 0.22 * ol;
+          out[i] = { pos: [Math.cos(lat) * Math.cos(lon) * r, Math.sin(lat) * r, Math.cos(lat) * Math.sin(lon) * r], rank: u };
         });
         return out;
       }
+      var GW = 0.15;   /* how far each note leans back toward its own place in the cloud */
       var DUR = REDUCE ? 1 : 800, STAGGER = REDUCE ? 0 : 250, BACK = 0.2;
       function arrange() {
         var now = performance.now(), col = genre ? column(genre) : {};
@@ -321,7 +309,7 @@
         return a.map(function (v, k) { return v * wa + b[k] * wb; });
       }
       var turn = null, TILT_G = 0.42;
-      /* keep the current heading, only stand the seam upright: it winds from the bottom to the top of the screen */
+      /* keep the current heading, only stand the column upright: time runs straight up the screen */
       function faceFront() {
         var yaw = Math.atan2(M[2], M[0]);
         var target = mul(axisRot(1, 0, 0, TILT_G), axisRot(0, 1, 0, yaw));
@@ -712,7 +700,7 @@
         vx = vy = 0; drift = 0;
       }
 
-      /* swipe the box sideways: left = next along the thread, right = back (in a genre: along its seam) */
+      /* swipe the box sideways: left = newer, right = older */
       var bx = null;
       box.addEventListener('pointerdown', function (e) {
         bx = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, h: false };
