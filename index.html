@@ -604,6 +604,7 @@
       var swapT = 0;
       function openPoint(i, dir) {
         sel = i;
+        if (dir === 0 || dir === 2) walkReset(i);
         clearTimeout(swapT);
         var old = box.querySelector('.in');
         if (!dir || !old || !box.classList.contains('show')) {
@@ -629,9 +630,31 @@
         ringT = performance.now();
       }
       /* the next / previous note in time within the chosen genre */
+      /* "all" view: a walk through nearby points. Left = on to the nearest point not yet seen
+         (or forward again along the walk), right = back along the walk, or on to a new
+         neighbour once the start is reached, so it can go on in both directions. */
+      var walk = [], wpos = 0;
+      function walkReset(i) { walk = [i]; wpos = 0; }
+      function nearestFree(i) {
+        var best = -1, bd = 1e9, a = P[i];
+        for (var k = 0; k < P.length; k++) {
+          if (!P[k][5] || walk.indexOf(k) >= 0) continue;
+          var d = (P[k][0] - a[0]) * (P[k][0] - a[0]) + (P[k][1] - a[1]) * (P[k][1] - a[1]) + (P[k][2] - a[2]) * (P[k][2] - a[2]);
+          if (d < bd) { bd = d; best = k; }
+        }
+        return best;
+      }
+      function peekWalk(step) {
+        if (step > 0) return wpos < walk.length - 1 ? walk[wpos + 1] : nearestFree(walk[wpos]);
+        return wpos > 0 ? walk[wpos - 1] : nearestFree(walk[wpos]);
+      }
+      function stepWalk(step, k) {
+        if (step > 0) { if (wpos < walk.length - 1) wpos++; else { walk.push(k); wpos = walk.length - 1; } }
+        else { if (wpos > 0) wpos--; else { walk.unshift(k); wpos = 0; } }
+      }
       function neighbour(i, step) {
-        var ch = genre ? CHAIN[genre] : null;
-        if (!ch) return -1;
+        if (!genre) return walk[wpos] === i ? peekWalk(step) : -1;
+        var ch = CHAIN[genre];
         for (var k = ch.indexOf(i) + step; k >= 0 && k < ch.length; k += step) if (P[ch[k]][5]) return ch[k];
         return -1;
       }
@@ -650,7 +673,7 @@
         bx = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, h: false };
       });
       box.addEventListener('pointermove', function (e) {
-        if (!bx || bx.id !== e.pointerId || !genre) return;
+        if (!bx || bx.id !== e.pointerId) return;
         var dx = e.clientX - bx.x, dy = e.clientY - bx.y;
         if (!bx.h) {
           if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
@@ -669,7 +692,7 @@
         var b = bx; bx = null;
         if (!b.h) return;
         var nx = Math.abs(b.dx) > 48 ? neighbour(sel, b.dx < 0 ? 1 : -1) : -1;
-        if (nx >= 0) { openPoint(nx, b.dx < 0 ? 1 : -1); return; }
+        if (nx >= 0) { if (!genre) stepWalk(b.dx < 0 ? 1 : -1, nx); openPoint(nx, b.dx < 0 ? 1 : -1); return; }
         var c = box.querySelector('.in');
         if (c) { c.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s ease'; c.style.transform = 'none'; c.style.opacity = 1; }
       }
