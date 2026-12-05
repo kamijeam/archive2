@@ -113,10 +113,21 @@
       }
       .box .jump:active { opacity: 0.6; }
       .box .jump svg { width: 6px; height: 7px; fill: currentColor; }
+      /* loading: one short thin line, centred where the cloud's centre will be */
+      .load {
+        position: fixed; left: 50%; top: calc(50% - 24px);
+        width: 64px; height: 2px; margin: -1px 0 0 -32px;
+        border-radius: 1px; overflow: hidden; pointer-events: none;
+      }
+      .load::before { content: ""; position: absolute; inset: 0; background: var(--ink); opacity: 0.12; }
+      .load i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ink); transition: width 0.25s ease-out; }
+      /* done: the line draws itself into its centre, and the cloud unfolds from there */
+      .load.done { transform: scaleX(0); opacity: 0; transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease; }
     </style>
   </head>
   <body>
     <canvas id="c"></canvas>
+    <div class="load" id="load"><i></i></div>
     <div class="box" id="box"></div>
     <div class="drum" id="drum"><div class="ring" id="ring"></div></div>
     <script>
@@ -130,7 +141,28 @@
       var P = LAY.map(function (q) {
         return [q[0], q[1], q[2], q[3], '', '', q[6] >= 0 ? LAYERS[q[6]] : '', q[4], q[5]];
       });
-      fetch('/archive1/index.html').then(function (r) { return r.text(); }).then(function (t) {
+      /* the loading line: real progress when the size is known, otherwise it creeps toward 90% */
+      var loadEl = document.getElementById('load'), loadFill = loadEl.firstChild, loadAt = 0, loadReal = false, loaded = false;
+      function setLoad(f) { loadAt = Math.max(loadAt, f); loadFill.style.width = (loadAt * 100).toFixed(1) + '%'; }
+      var loadCreep = setInterval(function () { if (!loadReal) setLoad(loadAt + (0.9 - loadAt) * 0.07); }, 80);
+      function finishLoad() {
+        if (loaded) return;
+        loaded = true; clearInterval(loadCreep); setLoad(1);
+        setTimeout(function () { loadEl.classList.add('done'); unfold(); }, 220);
+        setTimeout(function () { loadEl.remove(); }, 800);
+      }
+      setTimeout(finishLoad, 10000);   /* never keep the cloud waiting longer than this */
+      fetch('/archive1/index.html').then(function (r) {
+        var total = +r.headers.get('content-length') || 0, packed = r.headers.get('content-encoding');
+        if (!r.body || !r.body.getReader || !window.TextDecoder) return r.text();
+        var rd = r.body.getReader(), dec = new TextDecoder('utf-8'), t = '', got = 0;
+        return rd.read().then(function step(x) {
+          if (x.done) return t + dec.decode();
+          got += x.value.length; t += dec.decode(x.value, { stream: true });
+          if (total && !packed) { loadReal = true; setLoad(Math.min(0.97, got / total)); }
+          return rd.read().then(step);
+        });
+      }).then(function (t) {
         var a = t.indexOf('var DATA = ') + 11, b = t.indexOf(';<\/script>', a);
         var D = JSON.parse(t.slice(a, b)), byTitle = {};
         D.forEach(function (d) { byTitle[d.title] = d; });
@@ -145,7 +177,7 @@
             if (d.id && e.sec != null) { p[9] = v + '&t=' + e.sec + 's'; p[10] = e.t || ''; }
           }
         });
-      });
+      }).catch(function () {}).then(finishLoad);
       /* choosing a genre: while its spiral forms, the view turns straight to its oldest note
          and that box opens, in one movement */
       var touched = false;
@@ -256,14 +288,16 @@
         }
       }
 
-      /* opening: the cloud unfolds from its centre */
-      (function () {
+      /* opening: once loaded, the cloud unfolds from its centre */
+      var opened = false;
+      function unfold() {
+        opened = true;
         var now = performance.now();
         for (var i = 0; i < P.length; i++) {
           var r = Math.sqrt(P[i][0] * P[i][0] + P[i][1] * P[i][1] + P[i][2] * P[i][2]);
           tween(i, [P[i][0], P[i][1], P[i][2]], 1, REDUCE ? 0 : 150 + r * 450, REDUCE ? 1 : 1300, now);
         }
-      })();
+      }
 
       /* ---------- rotation (matrix) and a smooth turn back to the front view ---------- */
       function mul(a, b) {
@@ -351,6 +385,7 @@
           proj.push({ i: i, x: cx + x * sc * f, y: cy - y * sc * f, z: z,
                       r: (P[i][3] ? 3.4 : 1.9) * Math.pow(f, 1.6) * Math.sqrt(zoom) });
         }
+        if (!opened) return;   /* still loading: only the loading line shows */
         var order = proj.slice().sort(function (a, b) { return a.z - b.z; });
         ctx.fillStyle = INK;
         ctx.strokeStyle = INK;
