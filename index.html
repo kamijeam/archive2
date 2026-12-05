@@ -307,10 +307,11 @@
       }
 
       /* opening: once loaded, the cloud unfolds from its centre */
-      var opened = false;
+      var opened = false, openT = 0, OPEN_GROW = 2200;
       function unfold() {
         opened = true;
         var now = performance.now();
+        openT = now;
         for (var i = 0; i < P.length; i++) {
           var r = Math.sqrt(P[i][0] * P[i][0] + P[i][1] * P[i][1] + P[i][2] * P[i][2]);
           tween(i, [P[i][0], P[i][1], P[i][2]], 1, REDUCE ? 0 : 150 + r * 450, REDUCE ? 1 : 1300, now);
@@ -400,8 +401,14 @@
           var y = M[3]*o[0] + M[4]*o[1] + M[5]*o[2];
           var z = M[6]*o[0] + M[7]*o[1] + M[8]*o[2];
           var f = F / (F - z);
+          /* opening: each dot starts as nothing at the centre and reaches its size as it reaches its place */
+          var grow = 1;
+          if (opened && performance.now() - openT < OPEN_GROW) {
+            var pr = Math.hypot(P[i][0], P[i][1], P[i][2]);
+            grow = pr > 0.02 ? clamp01(Math.hypot(o[0], o[1], o[2]) / pr) : mix[i];
+          }
           proj.push({ i: i, x: cx + x * sc * f, y: cy - y * sc * f, z: z,
-                      r: (P[i][3] ? 3.4 : 1.9) * Math.pow(f, 1.6) * Math.sqrt(zoom) });
+                      r: (P[i][3] ? 3.4 : 1.9) * Math.pow(f, 1.6) * Math.sqrt(zoom) * grow });
         }
         if (!opened) return;   /* still loading: only the loading line shows */
         var order = proj.slice().sort(function (a, b) { return a.z - b.z; });
