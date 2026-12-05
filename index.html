@@ -2,12 +2,12 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#0b0b0c" />
     <meta name="color-scheme" content="dark" />
     <title>&#8203;</title><meta property="og:title" content="&#8203;" /><meta name="description" content="&#8203;" /><meta property="og:description" content="&#8203;" />
     <style>
-      html, body { margin: 0; height: 100%; background: #0b0b0c; overflow: hidden; }
+      html, body { margin: 0; height: 100%; background: #0b0b0c; overflow: hidden; touch-action: none; overscroll-behavior: none; }
       body {
         font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
         color: #f5f5f7;
@@ -121,7 +121,18 @@
             if (d.id && e.sec != null) { p[9] = v + '&t=' + e.sec + 's'; p[10] = e.t || ''; }
           }
         });
+        textsReady = true;
+        introOpen();
       });
+      /* first view: once the cloud has unfolded, turn to the oldest point and open its box */
+      var textsReady = false, introAt = performance.now() + (REDUCE ? 300 : 2100), introDone = false, touched = false;
+      function introOpen() {
+        if (introDone || touched || !textsReady) return;
+        var wait = introAt - performance.now();
+        if (wait > 0) { setTimeout(introOpen, wait); return; }
+        introDone = true;
+        for (var k = 0; k < ALL.length; k++) if (P[ALL[k]][5]) { openPoint(ALL[k], 2); return; }
+      }
 
       var GENRES = [
         ['opinion_hokkiee', '見解'], ['item', 'アイテム'], ['inside', '内部情報'],
@@ -163,6 +174,10 @@
         for (var i = 0; i < P.length; i++) if (P[i][6] === g[0]) idx.push(i);
         idx.sort(function (a, b) { return (P[b][7] - P[a][7]) || (P[a][8] - P[b][8]); });
         CHAIN[g[0]] = idx;
+      });
+      /* every readable point in time order, oldest first: a video, then its notes */
+      var ALL = P.map(function (p, i) { return i; }).sort(function (a, b) {
+        return (P[b][7] - P[a][7]) || (P[a][8] - P[b][8]);
       });
       /* thread strength: faint for all genres, clear for the chosen one */
       var LINE_ALL = 0.065, LINE_SEL = 0.45;
@@ -283,11 +298,19 @@
 
       /* ---------- draw: flat ink dots, depth told by size and strength only ---------- */
       var proj = [];
+      var lift = 0, ringT = 0;
+      function liftTarget() {
+        if (sel < 0) return 0;
+        var top = box.offsetTop || H * 0.55;
+        return Math.max(0, (H / 2 - 24) - (top / 2 + 8));
+      }
       function draw() {
+        lift += (liftTarget() - lift) * 0.09;
+        var open = H ? clamp01(lift / (H * 0.2)) : 0;
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         ctx.clearRect(0, 0, W, H);
-        var cx = W / 2, cy = H / 2 - 24;
-        var sc = Math.min(W * 0.46, H * 0.33) * zoom;
+        var cx = W / 2, cy = H / 2 - 24 - lift;
+        var sc = Math.min(W * 0.46, H * 0.33) * zoom * (1 - 0.18 * open);
         var F = 2.6;
         proj.length = 0;
         for (var i = 0; i < P.length; i++) {
@@ -328,7 +351,11 @@
           var depth = clamp01((q.z + 1.1) / 2.2);
           ctx.globalAlpha = q.i === sel ? 1 : (0.18 + 0.72 * depth) * (0.03 + 0.97 * mix[q.i]);
           ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill();
-          if (q.i === sel) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r + 6, 0, Math.PI * 2); ctx.stroke(); }
+          if (q.i === sel) {
+            var rg = ease(clamp01((performance.now() - ringT) / 600));
+            ctx.globalAlpha = rg;
+            ctx.beginPath(); ctx.arc(q.x, q.y, q.r + 2 + 4 * rg, 0, Math.PI * 2); ctx.stroke();
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -345,7 +372,7 @@
           rotateBy(vx, vy); vx *= 0.965; vy *= 0.965;
         }
         /* drift: eases in over 1.5 s once nobody has touched it for 3 s, always around the vertical */
-        var idle = down || (genre && sel >= 0) ? 0 : clamp01((now - lastTouch - (genre ? 1200 : 3000)) / 1500);
+        var idle = down || sel >= 0 ? 0 : clamp01((now - lastTouch - (genre ? 1200 : 3000)) / 1500);
         drift += ((REDUCE ? 0 : idle * (genre ? 0.16 : 0.11)) - drift) * 0.05;
         if (!turn && drift > 0.001) {
           /* in a genre the spiral turns on its own upright axis, like a slow turntable */
@@ -414,6 +441,7 @@
       function runDrum() { if (!rrun) { rrun = true; requestAnimationFrame(drumLoop); } }
       var dX = 0, dLast = 0, dT = 0, dMoved = false, dStart = 0, dId = null, dSpan = null;
       drum.addEventListener('pointerdown', function (e) {
+        touched = true;
         if (dId !== null) return;
         dId = e.pointerId;
         dSpan = e.target.closest ? e.target.closest('span') : null;
@@ -461,7 +489,23 @@
         var k = Object.keys(ptrs), a = ptrs[k[0]], b = ptrs[k[1]];
         return Math.hypot(a.x - b.x, a.y - b.y);
       }
+      /* iOS Safari ignores user-scalable=no: stop its pinch / double-tap page zoom here,
+         otherwise the page stays magnified and the cloud seems frozen */
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+        document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
+      });
+      document.addEventListener('touchmove', function (e) {
+        if (e.touches.length > 1 || !e.target.closest('.box')) e.preventDefault();
+      }, { passive: false });
+      var lastEnd = 0;
+      document.addEventListener('touchend', function (e) {
+        var now = Date.now();
+        if (now - lastEnd < 320 && !e.target.closest('a')) e.preventDefault();
+        lastEnd = now;
+      }, { passive: false });
       cv.addEventListener('pointerdown', function (e) {
+        if (e.isPrimary) ptrs = {};
+        touched = true;   /* a new first finger: forget any pointer whose end was lost */
         try { cv.setPointerCapture(e.pointerId); } catch (err) {}
         ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
         down = true; lastTouch = performance.now();
@@ -494,6 +538,7 @@
       }
       cv.addEventListener('pointerup', up);
       cv.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; down = count() > 0; });
+      cv.addEventListener('lostpointercapture', function (e) { delete ptrs[e.pointerId]; down = count() > 0; });
       cv.addEventListener('wheel', function (e) {
         e.preventDefault();
         lastTouch = performance.now();
@@ -545,21 +590,21 @@
             n.style.opacity = 1;
           }, 170);
         }
-        if (genre) focusPoint(i);
+        focusPoint(i, dir === 2 ? 1400 : 0);
+        ringT = performance.now();
       }
       /* the next / previous note in time within the chosen genre */
       function neighbour(i, step) {
-        var ch = genre ? CHAIN[genre] : null;
-        if (!ch) return -1;
+        var ch = genre ? CHAIN[genre] : ALL;
         for (var k = ch.indexOf(i) + step; k >= 0 && k < ch.length; k += step) if (P[ch[k]][5]) return ch[k];
         return -1;
       }
       /* turn the spiral so the open point comes round to the front */
-      function focusPoint(i) {
+      function focusPoint(i, dur) {
         var o = MOV[i] ? MOV[i].to : POS[i];
         var a = Math.atan2(o[2], o[0]) - Math.PI / 2;
-        var target = mul(axisRot(1, 0, 0, TILT_G), axisRot(0, 1, 0, a));
-        turn = { from: toQ(M), to: toQ(target), start: performance.now(), dur: REDUCE ? 1 : 800 };
+        var target = mul(axisRot(1, 0, 0, genre ? TILT_G : 0.35), axisRot(0, 1, 0, a));
+        turn = { from: toQ(M), to: toQ(target), start: performance.now(), dur: REDUCE ? 1 : (dur || 800) };
         vx = vy = 0; drift = 0;
       }
 
@@ -569,7 +614,7 @@
         bx = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, h: false };
       });
       box.addEventListener('pointermove', function (e) {
-        if (!bx || bx.id !== e.pointerId || !genre) return;
+        if (!bx || bx.id !== e.pointerId) return;
         var dx = e.clientX - bx.x, dy = e.clientY - bx.y;
         if (!bx.h) {
           if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
