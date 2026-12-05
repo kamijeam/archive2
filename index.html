@@ -3,20 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#f5f5f7" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <meta name="color-scheme" content="dark" />
     <title>&#8203;</title><meta property="og:title" content="&#8203;" /><meta name="description" content="&#8203;" /><meta property="og:description" content="&#8203;" />
     <style>
-      html, body { margin: 0; height: 100%; background: #f5f5f7; overflow: hidden; }
+      html, body { margin: 0; height: 100%; background: #0b0b0c; overflow: hidden; }
       body {
         font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
-        color: #1d1d1f;
+        color: #f5f5f7;
         -webkit-font-smoothing: antialiased;
         -webkit-tap-highlight-color: transparent;
         -webkit-user-select: none; user-select: none;
       }
       canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 
-      /* genre wheel: plain words on a flat ring, only the front one is fully dark */
+      /* genre wheel: plain words on a flat ring, only the front one is fully lit */
       .drum {
         position: fixed;
         left: 0; right: 0;
@@ -32,7 +33,7 @@
         left: 50%; top: 0;
         white-space: nowrap;
         padding: 6px 10px;
-        color: #1d1d1f;
+        color: #f5f5f7;
         font-size: 13px;
         line-height: 1.2;
         letter-spacing: 0.04em;
@@ -49,13 +50,14 @@
         -webkit-overflow-scrolling: touch;
         box-sizing: border-box;
         padding: 20px 22px 22px;
-        background: #fff;
+        background: rgba(28, 28, 30, 0.82);
+        -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
         border-radius: 18px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
         font-size: 14px;
         line-height: 1.9;
         letter-spacing: 0.01em;
-        color: #3a3a3c;
+        color: #c7c7cc;
         line-break: strict;
         opacity: 0;
         transform: translate(-50%, 14px);
@@ -64,7 +66,7 @@
         -webkit-user-select: text; user-select: text;
       }
       .box.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-      .box h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 1.55; color: #1d1d1f; }
+      .box h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 1.55; color: #f5f5f7; }
       .box p { margin: 0; }
     </style>
   </head>
@@ -136,7 +138,7 @@
         CHAIN[g[0]] = idx;
       });
       /* thread strength: faint for all genres, clear for the chosen one */
-      var LINE_ALL = 0.08, LINE_SEL = 0.42;
+      var LINE_ALL = 0.065, LINE_SEL = 0.45;
       var line = { v: LINE_ALL, from: LINE_ALL, to: LINE_ALL, start: 0, dur: 1 };
       function column(g) {
         var idx = CHAIN[g] || [], out = {};
@@ -271,8 +273,8 @@
                       r: (P[i][3] ? 3.4 : 1.9) * Math.pow(f, 1.6) * Math.sqrt(zoom) });
         }
         var order = proj.slice().sort(function (a, b) { return a.z - b.z; });
-        ctx.fillStyle = '#1d1d1f';
-        ctx.strokeStyle = '#1d1d1f';
+        ctx.fillStyle = '#f5f5f7';
+        ctx.strokeStyle = '#f5f5f7';
         /* threads first, under the dots */
         ctx.lineWidth = 0.6;
         ctx.lineCap = 'round';
@@ -297,7 +299,7 @@
         for (var k = 0; k < order.length; k++) {
           var q = order[k];
           var depth = clamp01((q.z + 1.1) / 2.2);
-          ctx.globalAlpha = q.i === sel ? 0.95 : (0.22 + 0.68 * depth) * (0.03 + 0.97 * mix[q.i]);
+          ctx.globalAlpha = q.i === sel ? 1 : (0.18 + 0.72 * depth) * (0.03 + 0.97 * mix[q.i]);
           ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill();
           if (q.i === sel) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r + 6, 0, Math.PI * 2); ctx.stroke(); }
         }
