@@ -121,17 +121,19 @@
             if (d.id && e.sec != null) { p[9] = v + '&t=' + e.sec + 's'; p[10] = e.t || ''; }
           }
         });
-        textsReady = true;
-        introOpen();
       });
-      /* first view: once the cloud has unfolded, turn to the oldest point and open its box */
-      var textsReady = false, introAt = performance.now() + (REDUCE ? 300 : 2100), introDone = false, touched = false;
-      function introOpen() {
-        if (introDone || touched || !textsReady) return;
-        var wait = introAt - performance.now();
-        if (wait > 0) { setTimeout(introOpen, wait); return; }
-        introDone = true;
-        for (var k = 0; k < ALL.length; k++) if (P[ALL[k]][5]) { openPoint(ALL[k], 2); return; }
+      /* choosing a genre: once its spiral has formed, turn to its oldest note and open that box.
+         Any touch on the cloud or the wheel before then cancels it. */
+      var introT = 0, touched = false;
+      function genreIntro(g) {
+        clearTimeout(introT);
+        if (!g) return;
+        touched = false;
+        introT = setTimeout(function () {
+          if (touched || genre !== g) return;
+          var ch = CHAIN[g] || [];
+          for (var k = 0; k < ch.length; k++) if (P[ch[k]][5]) { openPoint(ch[k], 2); return; }
+        }, REDUCE ? 200 : DUR + STAGGER + 500);
       }
 
       var GENRES = [
@@ -174,10 +176,6 @@
         for (var i = 0; i < P.length; i++) if (P[i][6] === g[0]) idx.push(i);
         idx.sort(function (a, b) { return (P[b][7] - P[a][7]) || (P[a][8] - P[b][8]); });
         CHAIN[g[0]] = idx;
-      });
-      /* every readable point in time order, oldest first: a video, then its notes */
-      var ALL = P.map(function (p, i) { return i; }).sort(function (a, b) {
-        return (P[b][7] - P[a][7]) || (P[a][8] - P[b][8]);
       });
       /* thread strength: faint for all genres, clear for the chosen one */
       var LINE_ALL = 0.065, LINE_SEL = 0.45;
@@ -414,8 +412,10 @@
         var g = ITEMS[k][0];
         if (g === genre) return;
         genre = g;
-        if (sel >= 0 && !active(sel)) closeBox();
+        if (genre) closeBox();
+        else if (sel >= 0 && !active(sel)) closeBox();
         arrange();
+        genreIntro(genre);
       }
       var FR = 0.92;
       function glideTo(target) {
@@ -590,12 +590,13 @@
             n.style.opacity = 1;
           }, 170);
         }
-        focusPoint(i, dir === 2 ? 1400 : 0);
+        if (genre) focusPoint(i, dir === 2 ? 1100 : 0);
         ringT = performance.now();
       }
       /* the next / previous note in time within the chosen genre */
       function neighbour(i, step) {
-        var ch = genre ? CHAIN[genre] : ALL;
+        var ch = genre ? CHAIN[genre] : null;
+        if (!ch) return -1;
         for (var k = ch.indexOf(i) + step; k >= 0 && k < ch.length; k += step) if (P[ch[k]][5]) return ch[k];
         return -1;
       }
@@ -614,7 +615,7 @@
         bx = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, h: false };
       });
       box.addEventListener('pointermove', function (e) {
-        if (!bx || bx.id !== e.pointerId) return;
+        if (!bx || bx.id !== e.pointerId || !genre) return;
         var dx = e.clientX - bx.x, dy = e.clientY - bx.y;
         if (!bx.h) {
           if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
