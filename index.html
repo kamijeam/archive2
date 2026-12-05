@@ -1,16 +1,34 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="blue">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#0b0b0c" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#f5f5f7" />
+    <meta name="color-scheme" content="light" />
     <title>&#8203;</title><meta property="og:title" content="&#8203;" /><meta name="description" content="&#8203;" /><meta property="og:description" content="&#8203;" />
     <style>
-      html, body { margin: 0; height: 100%; background: #0b0b0c; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+      /* colours: the current look; data-theme on <html> swaps in another palette */
+      :root {
+        --bg: #0b0b0c; --ink: #f5f5f7; --accent: #f5f5f7; --on-accent: #0b0b0c;
+        --card: rgba(28, 28, 30, 0.82); --card-edge: rgba(255, 255, 255, 0.1); --card-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+        --text: #c7c7cc; --muted: rgba(235, 235, 245, 0.5); --chip: rgba(255, 255, 255, 0.08); --chip-ink: #f5f5f7;
+      }
+      /* deep charcoal, white, one electric green kept for play and the active state */
+      html[data-theme="green"] {
+        --bg: #121212; --ink: #ffffff; --accent: #1ed760; --on-accent: #000000;
+        --card: #181818; --card-edge: rgba(255, 255, 255, 0.06); --card-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+        --text: #b3b3b3; --muted: #6a6a6a; --chip: #1ed760; --chip-ink: #000000;
+      }
+      /* matte light grey, white card, near-black ink, one interaction blue; no shadows */
+      html[data-theme="blue"] {
+        --bg: #f5f5f7; --ink: #1d1d1f; --accent: #0066cc; --on-accent: #ffffff;
+        --card: #ffffff; --card-edge: rgba(0, 0, 0, 0.06); --card-shadow: none;
+        --text: #1d1d1f; --muted: #86868b; --chip: #0066cc; --chip-ink: #ffffff;
+      }
+      html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; touch-action: none; overscroll-behavior: none; }
       body {
         font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
-        color: #f5f5f7;
+        color: var(--ink);
         -webkit-font-smoothing: antialiased;
         -webkit-tap-highlight-color: transparent;
         -webkit-user-select: none; user-select: none;
@@ -33,7 +51,7 @@
         left: 50%; top: 0;
         white-space: nowrap;
         padding: 6px 10px;
-        color: #f5f5f7;
+        color: var(--ink);
         font-size: 13px;
         line-height: 1.2;
         letter-spacing: 0.04em;
@@ -50,14 +68,14 @@
         -webkit-overflow-scrolling: touch;
         box-sizing: border-box;
         padding: 20px 22px 22px;
-        background: rgba(28, 28, 30, 0.82);
+        background: var(--card);
         -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
         border-radius: 18px;
-        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+        box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--card-edge);
         font-size: 14px;
         line-height: 1.9;
         letter-spacing: 0.01em;
-        color: #c7c7cc;
+        color: var(--text);
         line-break: strict;
         opacity: 0;
         transform: translate(-50%, 14px);
@@ -66,7 +84,7 @@
         -webkit-user-select: text; user-select: text;
       }
       .box.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-      .box h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 1.55; color: #f5f5f7; }
+      .box h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 1.55; color: var(--ink); }
       .box p { margin: 0; }
       /* one quiet row under the text: jump link on the left, date on the right */
       .box .meta {
@@ -76,7 +94,7 @@
       .box .date {
         margin-left: auto;
         font-size: 11.5px; line-height: 1; letter-spacing: 0.08em;
-        color: rgba(235, 235, 245, 0.5);
+        color: var(--muted);
         font-variant-numeric: tabular-nums;
       }
       /* the slide moves the text sideways; never let that show a sideways scroll bar */
@@ -88,13 +106,13 @@
         display: inline-flex; align-items: center; gap: 7px;
         padding: 5px 11px 5px 9px;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.08);
-        color: #f5f5f7; text-decoration: none;
+        background: var(--chip);
+        color: var(--chip-ink); text-decoration: none;
         font-size: 12.5px; line-height: 1; letter-spacing: 0.04em;
         font-variant-numeric: tabular-nums;
         transition: background 0.2s ease;
       }
-      .box .jump:active { background: rgba(255, 255, 255, 0.16); }
+      .box .jump:active { filter: brightness(1.15); }
       .box .jump svg { width: 8px; height: 10px; fill: currentColor; opacity: 0.85; }
     </style>
   </head>
@@ -148,6 +166,12 @@
         ['firsthand', '現地情報'], ['casual', '小ネタ'], ['collection', 'コレクション'],
         ['personnel', '人事'], ['biography', '人物'], ['speculation', '推測']
       ];
+      var THEME = (location.search.match(/[?&]theme=(\w+)/) || [])[1];
+      if (THEME) document.documentElement.setAttribute('data-theme', THEME);
+      var CS = getComputedStyle(document.documentElement);
+      var INK = CS.getPropertyValue('--ink').trim(), ACCENT = CS.getPropertyValue('--accent').trim();
+      var BG = CS.getPropertyValue('--bg').trim();
+      document.querySelector('meta[name=theme-color]').setAttribute('content', BG);
       var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       var cv = document.getElementById('c');
@@ -328,8 +352,8 @@
                       r: (P[i][3] ? 3.4 : 1.9) * Math.pow(f, 1.6) * Math.sqrt(zoom) });
         }
         var order = proj.slice().sort(function (a, b) { return a.z - b.z; });
-        ctx.fillStyle = '#f5f5f7';
-        ctx.strokeStyle = '#f5f5f7';
+        ctx.fillStyle = INK;
+        ctx.strokeStyle = genre ? ACCENT : INK;   /* the chosen genre's thread carries the accent */
         /* threads first, under the dots */
         ctx.lineWidth = 0.6;
         ctx.lineCap = 'round';
@@ -351,10 +375,12 @@
           }
         }
         ctx.lineWidth = 1;
+        ctx.strokeStyle = ACCENT;
         for (var k = 0; k < order.length; k++) {
           var q = order[k];
           var depth = clamp01((q.z + 1.1) / 2.2);
           ctx.globalAlpha = q.i === sel ? 1 : (0.18 + 0.72 * depth) * (0.03 + 0.97 * mix[q.i]);
+          ctx.fillStyle = q.i === sel ? ACCENT : INK;
           ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill();
           if (q.i === sel) {
             var rg = ease(clamp01((performance.now() - ringT) / 600));
@@ -410,6 +436,7 @@
           s.style.transform = 'translate3d(' + x.toFixed(2) + 'px,0,' + z.toFixed(2) + 'px) translateX(-50%) scale(' + (1 + 0.06 * front).toFixed(3) + ')';
           s.style.opacity = Math.pow(Math.max(c, 0), 6).toFixed(3);   /* front 1, neighbours ~0.3, the back gone */
           s.style.fontWeight = front > 0.5 ? 600 : 400;
+          s.style.color = front > 0.5 && ITEMS[k][0] ? 'var(--accent)' : '';
           s.style.pointerEvents = c > 0.5 ? 'auto' : 'none';
         });
       }
