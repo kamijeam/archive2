@@ -20,12 +20,12 @@
         left: 0; right: 0;
         bottom: calc(6px + env(safe-area-inset-bottom));
         height: 66px;
-        perspective: 640px;
-        perspective-origin: 50% 0%;
+        perspective: 900px;
+        perspective-origin: 50% 30%;
         touch-action: none;
         cursor: grab;
       }
-      .drum .ring { position: absolute; left: 0; right: 0; top: 20px; height: 40px; transform-style: preserve-3d; }
+      .drum .ring { position: absolute; left: 0; right: 0; top: 20px; height: 40px; transform-style: preserve-3d; pointer-events: none; }
       .drum span {
         position: absolute;
         left: 50%; top: 0;
@@ -119,7 +119,7 @@
       var ITEMS = [['', 'すべて']].concat(GENRES.filter(function (g) {
         return P.some(function (p) { return p[6] === g[0]; });
       }));
-      var NI = ITEMS.length, STEP = 360 / NI, RAD = 165, PX = 70, TILT = 14;
+      var NI = ITEMS.length, STEP = 360 / NI, RAD = 165, PX = 70, TILT = 4;
       var els = ITEMS.map(function (g, k) {
         var s = document.createElement('span');
         s.textContent = g[1];
@@ -153,26 +153,28 @@
         if (sel >= 0 && !active(sel)) closeBox();
         animate();
       }
+      /* like a fidget spinner: after release it glides and slows down smoothly,
+         and the glide is planned so that it ends exactly on a label (no bounce) */
+      var FR = 0.965;
+      function glideTo(target) {
+        rtarget = target;
+        rvel = (rtarget - rot) * (1 - FR);
+        choose(rtarget);
+      }
       function drumLoop() {
-        if (!rdrag) {
-          if (rtarget === null) {
-            rot += rvel; rvel *= 0.9;
-            if (Math.abs(rvel) < 0.05) { rtarget = Math.round(rot + rvel * 3); choose(rtarget); }
-          } else {
-            var d = rtarget - rot;
-            rvel = (rvel + d * 0.09) * 0.8;
-            rot += rvel;
-            if (Math.abs(d) < 0.002 && Math.abs(rvel) < 0.002) { rot = rtarget; rvel = 0; placeDrum(); rrun = false; return; }
-          }
+        if (!rdrag && rtarget !== null) {
+          rot += rvel; rvel *= FR;
+          if (Math.abs(rtarget - rot) < 0.0015) { rot = rtarget; rvel = 0; placeDrum(); rrun = false; return; }
         }
         placeDrum();
         requestAnimationFrame(drumLoop);
       }
       function runDrum() { if (!rrun) { rrun = true; requestAnimationFrame(drumLoop); } }
-      var dX = 0, dLast = 0, dT = 0, dMoved = false, dStart = 0, dId = null;
+      var dX = 0, dLast = 0, dT = 0, dMoved = false, dStart = 0, dId = null, dSpan = null;
       drum.addEventListener('pointerdown', function (e) {
         if (dId !== null) return;
         dId = e.pointerId;
+        dSpan = e.target.closest ? e.target.closest('span') : null;   /* remember it: after capture, pointerup targets the wheel */
         try { drum.setPointerCapture(e.pointerId); } catch (err) {}
         rdrag = true; rtarget = null; rvel = 0;
         dX = dLast = e.clientX; dT = performance.now(); dMoved = false; dStart = rot;
@@ -183,7 +185,7 @@
         if (Math.abs(e.clientX - dX) > 6) dMoved = true;
         if (!dMoved) return;
         var now = performance.now(), dt = Math.max(1, now - dT);
-        rvel = Math.max(-0.35, Math.min(0.35, -(e.clientX - dLast) / PX * 16 / dt));
+        rvel = Math.max(-0.22, Math.min(0.22, -(e.clientX - dLast) / PX * 16 / dt));
         dLast = e.clientX; dT = now;
         rot = dStart - (e.clientX - dX) / PX;
       });
@@ -191,11 +193,13 @@
         if (e.pointerId !== dId) return;
         dId = null; rdrag = false;
         if (!dMoved) {
-          var t = e.target.closest ? e.target.closest('span') : null;
-          rvel = 0;
-          if (t) { var k = +t.dataset.k; rtarget = Math.round(rot + wrap(k - rot)); choose(k); }
-          else { rtarget = Math.round(rot); }
-        } else if (performance.now() - dT > 80) { rvel = 0; }
+          var t = dSpan;
+          if (t) glideTo(Math.round(rot + wrap(+t.dataset.k - rot)));
+          else glideTo(Math.round(rot));
+        } else {
+          if (performance.now() - dT > 80) rvel = 0;
+          glideTo(Math.round(rot + rvel / (1 - FR)));
+        }
         runDrum();
       }
       drum.addEventListener('pointerup', drumUp);
