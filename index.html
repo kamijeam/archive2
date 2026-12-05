@@ -140,15 +140,20 @@
       var line = { v: LINE_ALL, from: LINE_ALL, to: LINE_ALL, start: 0, dur: 1 };
       function column(g) {
         var idx = CHAIN[g] || [], out = {};
-        /* sideways place is smoothed along time, so the column flows as one soft curve */
-        var n = idx.length, W2 = Math.max(2, Math.round(n / 8));
+        /* a rising spiral: oldest at the bottom, evenly spaced along its length so nothing crowds;
+           it widens a little as it rises, so near and far turns read clearly in perspective */
+        var n = idx.length;
+        if (!n) return out;
+        var L = Math.max(1.4, n * 0.07);
+        var Hh = Math.min(1.45, Math.max(0.6, 0.35 + n * 0.013));
+        var R0 = 0.34, R1 = 0.62;
+        var Rm = (R0 + R1) / 2;
+        var turns = Math.max(0.45, Math.sqrt(Math.max(0.01, L * L - Hh * Hh)) / (2 * Math.PI * Rm));
+        var f0 = P[idx[0]], a0 = Math.atan2(f0[2], f0[0]);
         idx.forEach(function (i, k) {
-          var t = n > 1 ? k / (n - 1) : 0.5, sx = 0, sz = 0, sw = 0;
-          for (var d = -2 * W2; d <= 2 * W2; d++) {
-            var kk = Math.min(n - 1, Math.max(0, k + d)), w = Math.exp(-(d * d) / (2 * W2 * W2));
-            sx += P[idx[kk]][0] * w; sz += P[idx[kk]][2] * w; sw += w;
-          }
-          out[i] = { pos: [sx / sw * 0.6, -0.5 + t, sz / sw * 0.6], rank: t };
+          var u = n > 1 ? k / (n - 1) : 0.5;
+          var a = a0 + u * turns * 2 * Math.PI, r = R0 + (R1 - R0) * u;
+          out[i] = { pos: [Math.cos(a) * r, -Hh / 2 + Hh * u, Math.sin(a) * r], rank: u };
         });
         return out;
       }
@@ -231,11 +236,11 @@
         var th = Math.acos(d), s = Math.sin(th), wa = Math.sin((1 - t) * th) / s, wb = Math.sin(t * th) / s;
         return a.map(function (v, k) { return v * wa + b[k] * wb; });
       }
-      var turn = null;
+      var turn = null, TILT_G = 0.42;
       /* keep the current heading, only stand the column upright: time runs straight up the screen */
       function faceFront() {
         var yaw = Math.atan2(M[2], M[0]);
-        var target = mul(axisRot(1, 0, 0, 0.18), axisRot(0, 1, 0, yaw));
+        var target = mul(axisRot(1, 0, 0, TILT_G), axisRot(0, 1, 0, yaw));
         turn = { from: toQ(M), to: toQ(target), start: performance.now(), dur: REDUCE ? 1 : 900 };
         vx = vy = 0;
       }
@@ -263,7 +268,7 @@
           var z = M[6]*o[0] + M[7]*o[1] + M[8]*o[2];
           var f = F / (F - z);
           proj.push({ i: i, x: cx + x * sc * f, y: cy - y * sc * f, z: z,
-                      r: (P[i][3] ? 3.4 : 1.9) * f * Math.sqrt(zoom) });
+                      r: (P[i][3] ? 3.4 : 1.9) * Math.pow(f, 1.6) * Math.sqrt(zoom) });
         }
         var order = proj.slice().sort(function (a, b) { return a.z - b.z; });
         ctx.fillStyle = '#1d1d1f';
@@ -278,7 +283,8 @@
             var m = Math.min(mix[a.i], mix[b.i]);
             if (m < 0.01) continue;
             var dp = clamp01(((a.z + b.z) / 2 + 1.1) / 2.2);
-            ctx.globalAlpha = line.v * m * (0.35 + 0.65 * dp);
+            ctx.globalAlpha = line.v * m * (0.3 + 0.7 * dp);
+            ctx.lineWidth = 0.4 + 0.9 * dp;
             /* smooth curve through the points (Catmull-Rom as a cubic Bezier) */
             var p0 = proj[ch[j > 1 ? j - 2 : j - 1]], p3 = proj[ch[j + 1 < ch.length ? j + 1 : j]];
             ctx.beginPath(); ctx.moveTo(a.x, a.y);
@@ -310,9 +316,13 @@
           rotateBy(vx, vy); vx *= 0.965; vy *= 0.965;
         }
         /* drift: eases in over 1.5 s once nobody has touched it for 3 s, always around the vertical */
-        var idle = down ? 0 : clamp01((now - lastTouch - 3000) / 1500);
-        drift += ((REDUCE ? 0 : idle * 0.11) - drift) * 0.05;
-        if (!turn && drift > 0.001) rotateBy(drift, 0);
+        var idle = down ? 0 : clamp01((now - lastTouch - (genre ? 1200 : 3000)) / 1500);
+        drift += ((REDUCE ? 0 : idle * (genre ? 0.16 : 0.11)) - drift) * 0.05;
+        if (!turn && drift > 0.001) {
+          /* in a genre the spiral turns on its own upright axis, like a slow turntable */
+          if (genre) M = mul(M, axisRot(0, 1, 0, drift * 3.2 / Math.min(W, H)));
+          else rotateBy(drift, 0);
+        }
         draw();
         requestAnimationFrame(loop);
       }
