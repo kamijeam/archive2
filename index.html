@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#f5f5f7" />
+    <title>&#8203;</title><meta property="og:title" content="&#8203;" /><meta name="description" content="&#8203;" /><meta property="og:description" content="&#8203;" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #f5f5f7; overflow: hidden; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+        color: #1d1d1f;
+        -webkit-font-smoothing: antialiased;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-user-select: none; user-select: none;
+      }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+      .drum {
+        position: fixed;
+        left: 0; right: 0;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        height: 48px;
+        perspective: 520px;
+        touch-action: none;
+        cursor: grab;
+      }
+      .drum .ring { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(-170px); }
+      .drum span {
+        position: absolute;
+        left: 50%; top: 8px;
+        white-space: nowrap;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: #fff;
+        color: #1d1d1f;
+        font-size: 13px;
+        line-height: 1.2;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.03);
+        backface-visibility: hidden; -webkit-backface-visibility: hidden;
+        transition: background 0.2s ease, color 0.2s ease;
+      }
+      .drum span.f { background: #1d1d1f; color: #fff; }
+      .box {
+        position: fixed;
+        left: 50%;
+        bottom: calc(60px + env(safe-area-inset-bottom));
+        width: min(520px, calc(100% - 32px));
+        max-height: 44vh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        box-sizing: border-box;
+        padding: 18px 20px;
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.03);
+        font-size: 14.5px;
+        line-height: 1.85;
+        line-break: strict;
+        opacity: 0;
+        transform: translate(-50%, 12px);
+        pointer-events: none;
+        transition: opacity 0.22s ease, transform 0.22s ease;
+        -webkit-user-select: text; user-select: text;
+      }
+      .box.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+      .box h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; line-height: 1.5; }
+      .box p { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div class="box" id="box"></div>
+    <div class="drum" id="drum"><div class="ring" id="ring"></div></div>
+    <script>
+      /* layout comes from build.py; the texts are read from the archive page itself */
+      var LAY = [[-0.507,0.479,0.17,0.78,0,-1],[-0.566,0.54,0.068,0.47,0,0],[-0.192,0.559,0.007,0.39,0,1],[-0.507,0.379,0.254,0.44,0,2],[-0.349,0.482,0.033,0.43,0,3],[-0.248,0.465,0.042,0.39,0,4],[-0.477,0.737,0.037,0.4,0,5],[-0.484,0.233,0.134,0.45,0,6],[-0.786,0.516,0.152,0.38,0,7],[-0.327,0.575,0.122,0.54,0,8],[-0.169,-0.094,0.166,0.45,0,9],[-0.368,0.63,0.043,0.42,0,10],[-0.386,0.105,0.201,0.4,0,11],[-0.177,0.41,0.239,0.53,0,12],[-0.844,0.528,0.147,0.4,0,13],[-0.71,0.228,0.269,0.37,0,14],[-0.206,0.095,0.145,0.45,0,15],[-0.39,0.28,0.184,0.51,0,16],[-0.529,0.488,0.091,0.78,1,-1],[-0.205,0.685,-0.09,0.5,1,0],[-0.529,0.737,-0.055,0.34,1,1],[-0.628,0.603,-0.016,0.34,1,2],[-0.347,0.701,0.076,0.4,1,3],[-0.241,0.172,0.016,0.38,1,4],[-0.562,0.122,0.144,0.41,1,5],[-0.472,0.173,0.064,0.5,1,6],[-0.498,0.262,-0.021,0.34,1,7],[-0.356,0.338,0.017,0.36,1,8],[-0.143,0.237,0.113,0.38,1,9],[-0.423,-0.101,-0.04,0.39,1,10],[-0.44,0.42,-0.023,0.45,1,11],[-0.293,0.328,0.011,0.38,1,12],[-0.396,0.61,-0.002,0.37,1,13],[-0.483,0.629,-0.011,0.37,1,14],[-0.4,0.635,-0.125,0.39,1,15],[-0.595,0.251,-0.028,0.48,1,16],[-0.485,0.077,-0.079,0.5,1,17],[-0.031,0.244,0.026,0.44,1,18],[-0.343,0.793,-0.089,0.42,1,19],[-0.486,0.429,-0.016,0.78,2,-1],[-0.461,0.24,-0.141,0.45,2,0],[-0.399,0.657,-0.039,0.41,2,1],[-0.708,0.366,-0.057,0.32,2,2],[-0.494,0.656,-0.195,0.38,2,3],[-0.469,0.405,-0.032,0.37,2,4],[-0.505,0.628,-0.061,0.36,2,5],[-0.131,0.374,0.056,0.41,2,6],[-0.538,0.122,0.122,0.42,2,7],[-0.476,0.454,-0.076,0.4,2,8],[-0.564,0.288,0.099,0.44,2,9],[-0.528,0.558,-0.13,0.43,2,10],[-0.325,0.308,-0.095,0.36,2,11],[-0.53,0.371,-0.12,0.4,2,12],[-0.314,0.201,-0.116,0.35,2,13],[-0.674,0.173,0.032,0.4,2,14],[-0.183,0.625,0.001,0.43,2,15],[-0.644,0.417,-0.0,0.53,2,16],[-0.251,0.161,0.108,0.33,2,17],[-0.225,0.473,-0.014,0.45,2,18],[-0.363,0.729,-0.16,0.4,2,19],[-0.464,0.407,-0.093,0.78,3,-1],[-0.377,0.309,-0.079,0.42,3,0],[-0.219,0.341,-0.094,0.36,3,1],[-0.385,0.403,-0.214,0.38,3,2],[-0.16,0.419,-0.032,0.46,3,3],[-0.187,0.516,-0.085,0.35,3,4],[-0.216,0.334,0.077,0.46,3,5],[-0.068,0.493,-0.09,0.51,3,6],[-0.314,0.392,-0.1,0.51,3,7],[-0.31,0.609,-0.077,0.44,3,8],[-0.218,0.389,-0.104,0.51,3,9],[-0.493,0.386,-0.082,0.44,3,10],[-0.306,0.814,-0.089,0.46,3,11],[-0.377,0.418,-0.043,0.78,4,-1],[-0.286,0.21,-0.034,0.54,4,0],[-0.204,0.135,0.038,0.42,4,1],[-0.496,0.251,-0.204,0.38,4,2],[-0.168,0.444,-0.042,0.43,4,3],[-0.174,0.549,-0.057,0.41,4,4],[-0.305,0.651,-0.085,0.42,4,5],[-0.064,0.196,0.231,0.51,4,6],[-0.273,0.372,-0.161,0.78,5,-1],[-0.274,0.353,-0.178,0.47,5,0],[-0.238,0.393,-0.164,0.37,5,1],[-0.255,0.571,-0.204,0.39,5,2],[-0.257,0.05,-0.025,0.4,5,3],[-0.168,0.597,-0.198,0.45,5,4],[-0.23,0.406,-0.109,0.4,5,5],[-0.257,0.57,-0.19,0.4,5,6],[-0.157,0.473,-0.157,0.37,5,7],[-0.058,0.361,-0.096,0.41,5,8],[-0.048,0.662,-0.226,0.44,5,9],[-0.251,0.207,-0.368,0.4,5,10],[-0.173,0.312,-0.178,0.78,6,-1],[0.059,0.379,-0.333,0.42,6,0],[-0.043,0.469,-0.198,0.48,6,1],[-0.144,0.412,-0.248,0.43,6,2],[-0.13,0.245,-0.282,0.44,6,3],[-0.102,0.466,-0.24,0.4,6,4],[-0.175,-0.231,-0.18,0.4,6,5],[-0.065,0.181,-0.222,0.41,6,6],[-0.143,0.055,-0.184,0.47,6,7],[-0.173,-0.007,-0.107,0.44,6,8],[-0.149,0.337,-0.269,0.78,7,-1],[-0.054,0.377,-0.217,0.4,7,0],[-0.054,0.335,-0.334,0.39,7,1],[-0.098,0.132,-0.105,0.38,7,2],[-0.0,0.669,-0.315,0.42,7,3],[0.041,0.51,-0.429,0.34,7,4],[-0.069,0.734,-0.315,0.38,7,5],[-0.095,0.658,-0.353,0.44,7,6],[-0.198,0.479,-0.17,0.42,7,7],[-0.111,-0.018,-0.235,0.57,7,8],[-0.002,0.343,-0.273,0.78,8,-1],[-0.035,0.289,-0.222,0.48,8,0],[0.002,-0.125,-0.415,0.52,8,1],[-0.087,0.514,-0.23,0.41,8,2],[0.115,0.243,-0.261,0.78,9,-1],[0.034,0.11,-0.266,0.46,9,0],[0.11,0.05,-0.245,0.43,9,1],[0.026,0.345,-0.283,0.34,9,2],[-0.097,0.075,-0.165,0.48,9,3],[0.021,-0.003,-0.104,0.52,9,4],[0.132,0.581,-0.288,0.38,9,5],[-0.129,0.513,-0.304,0.35,9,6],[0.123,0.296,-0.165,0.78,10,-1],[0.104,0.009,-0.214,0.46,10,0],[0.193,0.442,-0.207,0.39,10,1],[0.125,0.49,-0.317,0.43,10,2],[0.276,0.203,-0.203,0.45,10,3],[0.235,0.227,-0.246,0.55,10,4],[-0.031,0.207,-0.202,0.48,10,5],[-0.009,0.258,-0.169,0.45,10,6],[0.246,0.229,-0.27,0.78,11,-1],[0.155,-0.034,-0.278,0.5,11,0],[0.166,0.221,-0.252,0.37,11,1],[0.146,-0.073,-0.081,0.39,11,2],[0.147,0.101,-0.048,0.45,11,3],[0.241,0.43,-0.266,0.43,11,4],[0.36,0.143,-0.233,0.78,12,-1],[0.307,0.222,-0.302,0.44,12,0],[0.33,0.198,-0.049,0.47,12,1],[0.063,-0.039,-0.062,0.4,12,2],[0.245,-0.035,-0.109,0.49,12,3],[0.054,0.134,-0.265,0.4,12,4],[0.434,0.341,-0.358,0.34,12,5],[0.157,-0.082,-0.053,0.37,12,6],[0.391,0.202,-0.175,0.78,13,-1],[0.645,0.186,-0.344,0.43,13,0],[0.183,0.192,-0.185,0.35,13,1],[0.311,0.123,-0.203,0.41,13,2],[0.381,0.268,-0.226,0.33,13,3],[0.51,0.197,-0.042,0.78,14,-1],[0.52,0.175,-0.176,0.47,14,0],[0.235,-0.079,-0.083,0.56,14,1],[0.346,0.036,-0.214,0.39,14,2],[0.221,0.066,-0.05,0.51,14,3],[0.528,0.053,-0.044,0.78,15,-1],[0.793,0.341,-0.123,0.35,15,0],[0.48,-0.16,-0.204,0.53,15,1],[0.369,0.277,-0.063,0.35,15,2],[0.542,0.151,-0.114,0.49,15,3],[0.309,-0.143,-0.091,0.41,15,4],[0.094,0.037,0.008,0.45,15,5],[0.544,0.077,0.076,0.78,16,-1],[0.447,-0.14,-0.035,0.44,16,0],[0.722,0.008,-0.055,0.39,16,1],[0.668,0.075,-0.026,0.39,16,2],[0.226,0.202,-0.002,0.38,16,3],[0.394,0.011,-0.011,0.39,16,4],[0.677,-0.213,-0.252,0.46,16,5],[0.339,-0.212,0.116,0.44,16,6],[0.616,0.074,0.115,0.78,17,-1],[0.724,-0.159,-0.074,0.38,17,0],[0.601,-0.16,-0.067,0.5,17,1],[0.466,0.033,0.067,0.47,17,2],[0.597,0.086,0.152,0.78,18,-1],[0.312,-0.052,0.118,0.51,18,0],[0.78,-0.249,-0.017,0.41,18,1],[0.477,-0.071,0.131,0.47,18,2],[0.673,-0.016,0.047,0.46,18,3],[0.635,0.052,0.169,0.78,19,-1],[0.498,-0.135,0.033,0.32,19,0],[0.507,0.099,0.042,0.38,19,1],[0.171,-0.027,0.11,0.36,19,2],[0.652,-0.5,0.063,0.43,19,3],[0.563,-0.024,0.299,0.78,20,-1],[0.328,-0.033,0.017,0.58,20,0],[0.692,-0.282,0.157,0.53,20,1],[0.526,-0.013,0.404,0.78,21,-1],[0.575,-0.088,0.193,0.6,21,0],[0.42,-0.319,0.326,0.45,21,1],[0.476,-0.126,0.338,0.78,22,-1],[0.367,-0.25,0.125,0.46,22,0],[0.36,-0.242,0.2,0.45,22,1],[0.369,0.003,0.338,0.39,22,2],[0.374,-0.074,0.299,0.56,22,3],[0.359,-0.06,0.431,0.78,23,-1],[0.096,0.191,0.158,0.4,23,0],[0.272,0.026,0.184,0.43,23,1],[0.565,-0.446,0.251,0.41,23,2],[0.616,-0.433,0.352,0.48,23,3],[0.367,-0.197,0.524,0.78,24,-1],[0.19,0.035,0.318,0.48,24,0],[0.25,-0.181,0.378,0.43,24,1],[0.232,-0.009,0.244,0.42,24,2],[0.281,-0.133,0.506,0.78,25,-1],[0.26,-0.438,0.395,0.54,25,0],[0.32,-0.402,0.483,0.39,25,1],[0.302,-0.353,0.213,0.47,25,2],[0.157,-0.21,0.584,0.78,26,-1],[0.168,-0.429,0.326,0.46,26,0],[0.044,0.019,0.26,0.48,26,1],[0.021,-0.187,0.587,0.78,27,-1],[0.018,-0.423,0.449,0.42,27,0],[0.12,-0.533,0.404,0.42,27,1],[0.185,-0.397,0.524,0.43,27,2],[-0.072,-0.292,0.582,0.78,28,-1],[0.113,-0.444,0.639,0.4,28,0],[-0.054,-0.206,0.386,0.43,28,1],[0.075,-0.364,0.653,0.45,28,2],[-0.138,-0.241,0.482,0.78,29,-1],[-0.024,-0.28,0.193,0.43,29,0],[-0.115,-0.354,0.233,0.43,29,1],[-0.092,-0.572,0.765,0.4,29,2],[-0.273,-0.363,0.44,0.78,30,-1],[-0.089,-0.28,0.213,0.48,30,0],[-0.323,-0.314,0.386,0.78,31,-1],[-0.104,-0.458,0.335,0.51,31,0],[-0.227,-0.25,0.297,0.49,31,1],[-0.007,-0.55,0.465,0.44,31,2],[-0.34,-0.315,0.432,0.78,32,-1],[-0.167,-0.384,0.22,0.45,32,0],[-0.046,-0.357,0.208,0.49,32,1],[-0.443,-0.339,0.287,0.78,33,-1],[-0.03,-0.473,0.24,0.44,33,0],[-0.232,-0.213,0.206,0.43,33,1],[-0.392,-0.123,0.184,0.49,33,2],[-0.326,-0.561,0.364,0.43,33,3],[-0.426,-0.476,0.324,0.78,34,-1],[-0.14,-0.195,0.062,0.44,34,0],[-0.213,-0.202,0.069,0.44,34,1],[-0.103,-0.441,0.117,0.56,34,2],[-0.485,-0.408,0.22,0.78,35,-1],[-0.136,-0.438,0.163,0.46,35,0],[-0.225,-0.305,0.139,0.48,35,1],[-0.264,-0.093,0.051,0.47,35,2],[-0.008,-0.306,0.173,0.48,35,3],[-0.113,-0.378,0.087,0.53,35,4],[-0.458,-0.462,0.128,0.78,36,-1],[-0.222,-0.304,0.091,0.48,36,0],[-0.535,-0.547,0.137,0.78,37,-1],[-0.461,-0.573,0.093,0.54,37,0],[-0.521,-0.437,0.104,0.37,37,1],[-0.469,-0.487,0.059,0.78,38,-1],[-0.432,-0.342,-0.005,0.42,38,0],[-0.46,-0.59,-0.088,0.78,39,-1],[-0.093,-0.166,0.121,0.4,39,0],[-0.341,-0.607,-0.144,0.78,40,-1],[-0.379,-0.443,-0.33,0.54,40,0],[-0.481,-0.495,-0.269,0.39,40,1],[-0.312,-0.552,-0.142,0.78,41,-1],[-0.102,-0.242,-0.102,0.51,41,0],[-0.178,-0.655,-0.156,0.78,42,-1],[-0.132,-0.451,-0.113,0.52,42,0],[0.07,-0.505,-0.026,0.54,42,1],[-0.186,-0.665,-0.21,0.78,43,-1],[-0.24,-0.441,-0.25,0.44,43,0],[-0.062,-0.637,-0.253,0.78,44,-1],[0.065,-0.466,-0.035,0.38,44,0],[0.011,-0.684,-0.208,0.78,45,-1],[0.178,-0.581,-0.418,0.37,45,0],[0.285,-0.511,-0.241,0.47,45,1],[0.128,-0.697,-0.226,0.78,46,-1],[0.056,-0.366,-0.088,0.41,46,0],[0.015,-0.785,-0.1,0.44,46,1],[0.146,-0.498,-0.465,0.4,46,2],[0.242,-0.741,-0.199,0.78,47,-1],[0.12,-0.57,-0.109,0.43,47,0],[0.311,-0.777,-0.139,0.78,48,-1],[0.186,-0.433,-0.084,0.39,48,0],[0.365,-0.537,-0.195,0.48,48,1],[0.147,-0.695,-0.309,0.55,48,2],[0.45,-0.801,-0.15,0.78,49,-1],[0.517,-0.58,-0.209,0.5,49,0],[0.37,-0.373,-0.004,0.45,49,1],[0.497,-0.861,-0.139,0.78,50,-1],[0.306,-0.696,-0.027,0.52,50,0],[0.545,-0.854,-0.05,0.78,51,-1],[0.47,-0.426,-0.0,0.46,51,0],[0.145,-0.764,-0.085,0.46,51,1],[0.169,-0.736,0.079,0.43,51,2],[0.413,-0.416,-0.181,0.4,51,3],[0.565,-0.891,0.073,0.78,52,-1],[0.725,-0.505,0.079,0.43,52,0],[0.708,-0.929,-0.016,0.44,52,1],[0.523,-0.479,-0.002,0.48,52,2],[0.628,-0.938,0.102,0.78,53,-1],[0.201,-0.651,0.025,0.42,53,0],[0.583,-0.571,-0.014,0.48,53,1],[0.33,-0.812,0.083,0.45,53,2],[0.861,-0.962,-0.001,0.48,53,3],[0.779,-0.619,0.146,0.35,53,4],[0.646,-0.98,0.116,0.78,54,-1],[0.65,-0.745,0.147,0.51,54,0],[0.417,-0.774,0.038,0.43,54,1],[0.546,-0.603,0.013,0.36,54,2]];
+      var TITLES = ["緊急LIVE／BALENCIAGA WINTER 25レポート／デムナのグッチ就任","NO.201 デムナによるグッチ所感","BALENCIAGA WINTER 24 ショー＆リシー／クチュールストアレポート","続・買ったアイテム！BALENCIAGA、JUNYA WATANABE etc...","エディ・スリマン退任／デムナがバレンシアガとの契約を更新","BALENCIAGA バイカー配信","BALENCIAGA、LV購入紹介","恒例！最近買ったもの！シューズ編 #BALENCIAGA","無害のデザイン・ユニバーサルデザインとは？","SPRING25 BALENCIAGA SHOW","モードの再定義","BALENCIAGA 購入紹介","BALENCIAGA 封印された前コレクションを経て進化！","BALENCIAGA 10XL","謹賀新年！購入紹介！BALENCIAGA","BALENCIAGA 殿堂入り確変モード突入！パリコレ","BALENCIAGA,GUCCIバイカーブーツ比較紹介","君たちはどう生きるか／BALENCIAGA クチュール","GUCCI×BALENCIAGA The Hacker Projectを紐解く","BALENCIAGA銀座店オープン","続!!BALENCIAGA 新作について","最近買ったアイテム！BALENCIAGA, JUNYA WATANABE","FALL25 BALENCIAGA","BALENCIAGA LAショー","Sabato de SarnoがGucciを退任／後任Hedi Slimaneか","キャップ5選!?","購入紹介！BALENCIAGA! GUCCI,BOTTEGA 引用元比較！","購入紹介-BALENCIAGA","衝動買い紹介！JUNYA WATANABE,BALENCIAGA","丹青会BALENCIAGA","デザイン領域と機能性の両立／ファッション領域でのオマージュ","バレンシアガをなぜ買うのか？消費は自分へのキュレーション","Yeezy GAP Engineered by BALENCIAGA","何故日本にラグジュアリーブランドが生まれないのか？","HOKKIEEの偏愛靴コレクション","HOKKIEEがBALENCIAGAを買い続ける理由","100周年GUCCIが京都清水寺をハッキング！ARIA","HOKKIEE 2022 BALENCIAGA collection 総括!","No.1 collector! HOKKIEE's BALENCIAGA 2022 collection","マルジェラ30年史を総括、デムナに継承されたアトモスフェール","バレンシアガのオートクチュールからマルタン・マルジェラのアーカイブまで","ニコラ・ジェスキエールのデザイン遍歴","BALENCIAGA＝非言語コードの美学","HOKKIEEって何者？？","KiNGの偏愛シューズカタログ","構造編！ハイテクスニーカーヘッズコレクション","トムフォード-ミケーレGUCCI激動の2000年代史","ニコラ・ジェスキエール、バレンシアガ時代の残像とヴィトンでの進化","NO.223 リアリティラインの重要性","No.217 リファレンスカルチャーの在り方","NO.219 Gapファッションテインメント","ミラノデザインウィーク","NO.214 Mulier→Versace等","No.227 Chanel/Dior/LV/miu miu","伊勢丹・阪急再開発"];
+      fetch('/archive/index.html').then(function (r) { return r.text(); }).then(function (t) {
+        var a = t.indexOf('var DATA = ') + 11, b = t.indexOf(';<\/script>', a);
+        var D = JSON.parse(t.slice(a, b));
+        var byTitle = {};
+        D.forEach(function (d) { byTitle[d.title] = d; });
+        var P = [];
+        LAY.forEach(function (q) {
+          var d = byTitle[TITLES[q[4]]];
+          if (!d) return;
+          if (q[5] < 0) { P.push([q[0], q[1], q[2], q[3], d.title, d.flow, '']); return; }
+          var e = d.entries[q[5]];
+          if (e) P.push([q[0], q[1], q[2], q[3], '', e.text, e.layer]);
+        });
+        start(P);
+      });
+
+      function start(P) {
+      var GENRES = [
+        ['opinion_hokkiee', '見解'], ['item', 'アイテム'], ['inside', '内部情報'],
+        ['firsthand', '現地情報'], ['casual', '小ネタ'], ['collection', 'コレクション'],
+        ['personnel', '人事'], ['biography', '人物'], ['speculation', '推測']
+      ];
+
+      var cv = document.getElementById('c');
+      var ctx = cv.getContext('2d');
+      var box = document.getElementById('box');
+      var drum = document.getElementById('drum');
+      var ring = document.getElementById('ring');
+      var W = 0, H = 0, DPR = 1;
+      var zoom = 1;
+      var sel = -1;
+      var genre = '';
+
+      /* ---------- genre wheel: flick to turn it; the genre that stops in front is the filter ---------- */
+      var mix = P.map(function () { return 1; });
+      function active(i) { return !genre || P[i][6] === genre; }
+      var ITEMS = [['', 'すべて']].concat(GENRES.filter(function (g) {
+        return P.some(function (p) { return p[6] === g[0]; });
+      }));
+      var NI = ITEMS.length, STEP = 360 / NI, RAD = 170, PX = 70;
+      var els = ITEMS.map(function (g, k) {
+        var s = document.createElement('span');
+        s.textContent = g[1];
+        s.dataset.k = k;
+        ring.appendChild(s);
+        return s;
+      });
+      var rot = 0, rvel = 0, rtarget = null, rdrag = false, rrun = false, chosen = 0;
+      function wrap(d) { d = ((d % NI) + NI) % NI; return d > NI / 2 ? d - NI : d; }
+      function placeDrum() {
+        els.forEach(function (s, k) {
+          var d = wrap(k - rot), th = d * STEP, c = Math.cos(th * Math.PI / 180);
+          s.style.transform = 'translateX(-50%) rotateY(' + th + 'deg) translateZ(' + RAD + 'px)';
+          s.style.opacity = c > 0 ? Math.pow(c, 9).toFixed(3) : 0;
+          s.style.pointerEvents = c > 0.5 ? 'auto' : 'none';
+          s.classList.toggle('f', k === chosen && Math.abs(d) < 0.3);
+        });
+      }
+      function choose(k) {
+        k = ((k % NI) + NI) % NI;
+        chosen = k;
+        genre = ITEMS[k][0];
+        if (sel >= 0 && !active(sel)) closeBox();
+        animate();
+      }
+      function drumLoop() {
+        if (!rdrag) {
+          if (rtarget === null) {
+            rot += rvel; rvel *= 0.9;
+            if (Math.abs(rvel) < 0.03) { rtarget = Math.round(rot); choose(rtarget); }
+          } else {
+            var d = rtarget - rot;
+            rot += d * 0.2;
+            if (Math.abs(d) < 0.002) { rot = rtarget; placeDrum(); rrun = false; return; }
+          }
+        }
+        placeDrum();
+        requestAnimationFrame(drumLoop);
+      }
+      function runDrum() { if (!rrun) { rrun = true; requestAnimationFrame(drumLoop); } }
+      var dX = 0, dLast = 0, dT = 0, dMoved = false, dStart = 0, dId = null;
+      drum.addEventListener('pointerdown', function (e) {
+        if (dId !== null) return;
+        dId = e.pointerId;
+        try { drum.setPointerCapture(e.pointerId); } catch (err) {}
+        rdrag = true; rtarget = null; rvel = 0;
+        dX = dLast = e.clientX; dT = performance.now(); dMoved = false; dStart = rot;
+        runDrum();
+      });
+      drum.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== dId) return;
+        if (Math.abs(e.clientX - dX) > 6) dMoved = true;
+        if (!dMoved) return;
+        var now = performance.now(), dt = Math.max(1, now - dT);
+        rvel = Math.max(-0.35, Math.min(0.35, -(e.clientX - dLast) / PX * 16 / dt));
+        dLast = e.clientX; dT = now;
+        rot = dStart - (e.clientX - dX) / PX;
+      });
+      function drumUp(e) {
+        if (e.pointerId !== dId) return;
+        dId = null; rdrag = false;
+        if (!dMoved) {
+          var t = e.target.closest ? e.target.closest('span') : null;
+          rvel = 0;
+          if (t) { var k = +t.dataset.k; rtarget = rot + wrap(k - rot); choose(k); }
+          else { rtarget = Math.round(rot); }
+        } else if (performance.now() - dT > 80) { rvel = 0; }
+        runDrum();
+      }
+      drum.addEventListener('pointerup', drumUp);
+      drum.addEventListener('pointercancel', drumUp);
+      placeDrum();
+
+      /* ---------- shaded sphere sprite (light from the upper left) ---------- */
+      var SPR = 128;
+      var sprite = document.createElement('canvas');
+      sprite.width = sprite.height = SPR;
+      (function () {
+        var g = sprite.getContext('2d');
+        var r = SPR / 2;
+        var grad = g.createRadialGradient(r * 0.68, r * 0.62, r * 0.05, r, r, r);
+        grad.addColorStop(0, '#a4a4aa');
+        grad.addColorStop(0.35, '#4a4a4f');
+        grad.addColorStop(0.8, '#1d1d1f');
+        grad.addColorStop(1, '#111113');
+        g.fillStyle = grad;
+        g.beginPath(); g.arc(r, r, r - 0.5, 0, Math.PI * 2); g.fill();
+      })();
+
+      /* ---------- rotation ---------- */
+      var M = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+      function mul(a, b) {
+        var r = [];
+        for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++)
+          r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+        return r;
+      }
+      function axisRot(x, y, z, ang) {
+        var c = Math.cos(ang), s = Math.sin(ang), t = 1 - c;
+        return [t*x*x + c, t*x*y - s*z, t*x*z + s*y,
+                t*x*y + s*z, t*y*y + c, t*y*z - s*x,
+                t*x*z - s*y, t*y*z + s*x, t*z*z + c];
+      }
+      M = mul(axisRot(1, 0, 0, 0.35), mul(axisRot(0, 1, 0, -0.5), M));
+      function rotateBy(dx, dy) {
+        var d = Math.sqrt(dx * dx + dy * dy);
+        if (!d) return;
+        var k = 3.2 / Math.min(W, H);
+        M = mul(axisRot(dy / d, dx / d, 0, d * k), M);
+      }
+
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 3);
+        W = window.innerWidth; H = window.innerHeight;
+        cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+        draw();
+      }
+
+      /* ---------- draw: perspective, depth fog, shaded spheres ---------- */
+      var proj = [];
+      function draw() {
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        var cx = W / 2, cy = H / 2 - 20;
+        var sc = Math.min(W * 0.5, H * 0.36) * zoom;
+        var F = 2.6;
+        proj.length = 0;
+        for (var i = 0; i < P.length; i++) {
+          var p = P[i];
+          var x = M[0]*p[0] + M[1]*p[1] + M[2]*p[2];
+          var y = M[3]*p[0] + M[4]*p[1] + M[5]*p[2];
+          var z = M[6]*p[0] + M[7]*p[1] + M[8]*p[2];
+          var f = F / (F - z);
+          proj.push({ i: i, x: cx + x * sc * f, y: cy - y * sc * f, z: z,
+                      r: (1.2 + p[3] * 4.4) * f * f * Math.sqrt(zoom) });
+        }
+        var order = proj.slice().sort(function (a, b) { return a.z - b.z; });
+        for (var k = 0; k < order.length; k++) {
+          var q = order[k];
+          var depth = Math.max(0, Math.min(1, (q.z + 1.1) / 2.2));
+          var a = (0.28 + 0.72 * depth) * (0.07 + 0.93 * mix[q.i]);
+          var r = q.r;
+          if (q.i === sel) { a = 1; r = q.r * 1.5 + 1.5; }
+          ctx.globalAlpha = a;
+          ctx.drawImage(sprite, q.x - r, q.y - r, r * 2, r * 2);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* one loop for filter fades, inertia and the idle drift */
+      var vx = 0, vy = 0, lastTouch = -1e9, looping = false, down = false;
+      function animate() {
+        if (!looping) { looping = true; requestAnimationFrame(loop); }
+      }
+      function loop(now) {
+        for (var i = 0; i < P.length; i++) {
+          var target = active(i) ? 1 : 0;
+          if (mix[i] !== target) {
+            mix[i] += (target - mix[i]) * 0.18;
+            if (Math.abs(mix[i] - target) < 0.01) mix[i] = target;
+          }
+        }
+        if (Math.abs(vx) > 0.05 || Math.abs(vy) > 0.05) {
+          rotateBy(vx, vy); vx *= 0.94; vy *= 0.94;
+        } else if (!down && now - lastTouch > 2500) {
+          rotateBy(0.12, 0.02);   /* slow drift while nobody touches it */
+        }
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      /* ---------- pointers: one finger rotates, two pinch, a short tap selects ---------- */
+      var ptrs = {};
+      var downX = 0, downY = 0, moved = false, lastT = 0, pinchD = 0, pinchZ = 1;
+      function count() { return Object.keys(ptrs).length; }
+      function pinchDist() {
+        var k = Object.keys(ptrs), a = ptrs[k[0]], b = ptrs[k[1]];
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+      cv.addEventListener('pointerdown', function (e) {
+        try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+        ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+        down = true; lastTouch = performance.now();
+        vx = vy = 0;
+        if (count() === 1) { downX = e.clientX; downY = e.clientY; moved = false; lastT = performance.now(); }
+        if (count() === 2) { pinchD = pinchDist(); pinchZ = zoom; moved = true; }
+      });
+      cv.addEventListener('pointermove', function (e) {
+        var p = ptrs[e.pointerId];
+        if (!p) return;
+        var dx = e.clientX - p.x, dy = e.clientY - p.y;
+        p.x = e.clientX; p.y = e.clientY;
+        lastTouch = performance.now();
+        if (count() === 2) {
+          zoom = Math.max(0.6, Math.min(5, pinchZ * pinchDist() / pinchD));
+          return;
+        }
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) moved = true;
+        if (!moved) return;
+        var now = performance.now(), dt = Math.max(1, now - lastT);
+        lastT = now;
+        vx = dx * 16 / dt; vy = dy * 16 / dt;
+        rotateBy(dx, dy);
+      });
+      function up(e) {
+        if (!ptrs[e.pointerId]) return;
+        var was = count();
+        delete ptrs[e.pointerId];
+        down = count() > 0;
+        lastTouch = performance.now();
+        if (was === 1 && !moved) { vx = vy = 0; tap(e.clientX, e.clientY); }
+        else if (performance.now() - lastT > 80) { vx = vy = 0; }
+      }
+      cv.addEventListener('pointerup', up);
+      cv.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; down = count() > 0; });
+      cv.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        lastTouch = performance.now();
+        zoom = Math.max(0.6, Math.min(5, zoom * Math.exp(-e.deltaY * 0.0015)));
+      }, { passive: false });
+
+      function esc(t) {
+        return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+      function closeBox() { sel = -1; box.classList.remove('show'); }
+      function tap(x, y) {
+        var best = -1, bd = 1e9;
+        for (var k = 0; k < proj.length; k++) {
+          var q = proj[k];
+          if (!active(q.i)) continue;
+          var dist = Math.hypot(q.x - x, q.y - y);
+          var d = dist - q.z * 4;
+          if (dist <= Math.max(16, q.r + 10) && d < bd) { bd = d; best = q.i; }
+        }
+        if (best < 0) { closeBox(); return; }
+        sel = best;
+        var p = P[best];
+        box.innerHTML = (p[4] ? '<h3>' + esc(p[4]) + '</h3>' : '') + '<p>' + esc(p[5]) + '</p>';
+        box.scrollTop = 0;
+        box.classList.add('show');
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+      animate();
+      }
+    </script>
+  </body>
+</html>
