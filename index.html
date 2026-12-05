@@ -79,7 +79,9 @@
         color: rgba(235, 235, 245, 0.5);
         font-variant-numeric: tabular-nums;
       }
-      .box { touch-action: pan-y; }
+      /* the slide moves the text sideways; never let that show a sideways scroll bar */
+      .box { touch-action: pan-y; overflow-x: hidden; scrollbar-width: none; }
+      .box::-webkit-scrollbar { display: none; }
       .box .in { will-change: transform, opacity; }
       /* jump to that moment in the video */
       .box .jump {
