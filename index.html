@@ -147,18 +147,13 @@
           }
         });
       });
-      /* choosing a genre: once its spiral has formed, turn to its oldest note and open that box.
-         Any touch on the cloud or the wheel before then cancels it. */
-      var introT = 0, touched = false;
+      /* choosing a genre: while its spiral forms, the view turns straight to its oldest note
+         and that box opens, in one movement */
+      var touched = false;
       function genreIntro(g) {
-        clearTimeout(introT);
         if (!g) return;
-        touched = false;
-        introT = setTimeout(function () {
-          if (touched || genre !== g) return;
-          var ch = CHAIN[g] || [];
-          for (var k = 0; k < ch.length; k++) if (P[ch[k]][5]) { openPoint(ch[k], 2); return; }
-        }, REDUCE ? 200 : DUR + STAGGER + 500);
+        var ch = CHAIN[g] || [];
+        for (var k = 0; k < ch.length; k++) if (P[ch[k]][5]) { openPoint(ch[k], 2); return; }
       }
 
       var GENRES = [
@@ -402,13 +397,22 @@
         } else if (Math.abs(vx) > 0.03 || Math.abs(vy) > 0.03) {
           rotateBy(vx, vy); vx *= 0.965; vy *= 0.965;
         }
-        /* drift: eases in over 1.5 s once nobody has touched it for 3 s, always around the vertical */
-        var idle = down || sel >= 0 ? 0 : clamp01((now - lastTouch - (genre ? 1200 : 3000)) / 1500);
-        drift += ((REDUCE ? 0 : idle * (genre ? 0.16 : 0.11)) - drift) * 0.05;
+        /* drift: eases in over 1.5 s once nobody has touched it for 1.2 s */
+        /* all: always turning, picking up again 1.2 s after a touch, even with a box open.
+           genre: the spiral rests while a box is open. */
+        var idle = down || (genre && sel >= 0) ? 0 : clamp01((now - lastTouch - 1200) / 1500);
+        drift += ((REDUCE ? 0 : idle * (genre ? 0.16 : 0.12)) - drift) * 0.05;
         if (!turn && drift > 0.001) {
+          var spd = drift * 3.2 / Math.min(W, H);
           /* in a genre the spiral turns on its own upright axis, like a slow turntable */
-          if (genre) M = mul(M, axisRot(0, 1, 0, drift * 3.2 / Math.min(W, H)));
-          else rotateBy(drift, 0);
+          if (genre) M = mul(M, axisRot(0, 1, 0, spd));
+          else {
+            /* the axis itself wanders slowly, so the cloud tumbles in ever-changing directions */
+            var t = now * 0.001;
+            var ax = Math.sin(t * 0.13) * 0.9, ay = 0.6 + 0.4 * Math.cos(t * 0.09), az = Math.sin(t * 0.07 + 1.3) * 0.5;
+            var al = Math.hypot(ax, ay, az);
+            M = mul(axisRot(ax / al, ay / al, az / al, spd), M);
+          }
         }
         draw();
         requestAnimationFrame(loop);
@@ -626,7 +630,7 @@
             n.style.opacity = 1;
           }, 170);
         }
-        if (genre) focusPoint(i, dir === 2 ? 1100 : 0);
+        if (genre) focusPoint(i, dir === 2 ? DUR + STAGGER + 200 : 0);
         ringT = performance.now();
       }
       /* the next / previous note in time within the chosen genre */
