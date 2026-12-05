@@ -113,23 +113,25 @@
       }
       .box .jump:active { opacity: 0.6; }
       .box .jump svg { width: 6px; height: 7px; fill: currentColor; }
-      /* loading: one short thin line, centred where the cloud's centre will be */
+      /* loading (after sub.global): a hairline track at half strength, the fill grows from its left
+         end; centred where the cloud's centre will be */
       .load {
         position: fixed; left: 50%; top: calc(50% - 24px);
-        width: 64px; height: 2px; margin: -1px 0 0 -32px;
-        border-radius: 1px; overflow: hidden; pointer-events: none;
+        width: 170px; height: 1px; margin: -0.5px 0 0 -85px; pointer-events: none;
       }
-      .load::before { content: ""; position: absolute; inset: 0; background: var(--ink); opacity: 0.12; }
-      .load i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ink); transition: width 0.25s ease-out; }
-      /* done: the line draws itself into its centre, and the cloud unfolds from there */
-      .load.done { transform: scaleX(0); opacity: 0; transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease; }
+      .load::before { content: ""; position: absolute; inset: 0; background: var(--ink); opacity: 0.5; }
+      .load i { position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; }
+      .load.done { opacity: 0; transition: opacity 0.7s cubic-bezier(0.45, 0, 0.55, 1); }
+      /* while loading only the line shows: the genre wheel waits */
+      .drum { transition: opacity 0.8s ease; }
+      .drum.wait { opacity: 0; pointer-events: none; }
     </style>
   </head>
   <body>
     <canvas id="c"></canvas>
     <div class="load" id="load"><i></i></div>
     <div class="box" id="box"></div>
-    <div class="drum" id="drum"><div class="ring" id="ring"></div></div>
+    <div class="drum wait" id="drum"><div class="ring" id="ring"></div></div>
     <script>
       /* positions and genres come from build.py, so the cloud can appear at once;
          the texts are read from the archive page and filled in when they arrive */
@@ -141,16 +143,32 @@
       var P = LAY.map(function (q) {
         return [q[0], q[1], q[2], q[3], '', '', q[6] >= 0 ? LAYERS[q[6]] : '', q[4], q[5]];
       });
-      /* the loading line: real progress when the size is known, otherwise it creeps toward 90% */
-      var loadEl = document.getElementById('load'), loadFill = loadEl.firstChild, loadAt = 0, loadReal = false, loaded = false;
-      function setLoad(f) { loadAt = Math.max(loadAt, f); loadFill.style.width = (loadAt * 100).toFixed(1) + '%'; }
-      var loadCreep = setInterval(function () { if (!loadReal) setLoad(loadAt + (0.9 - loadAt) * 0.07); }, 80);
-      function finishLoad() {
-        if (loaded) return;
-        loaded = true; clearInterval(loadCreep); setLoad(1);
-        setTimeout(function () { loadEl.classList.add('done'); unfold(); }, 220);
-        setTimeout(function () { loadEl.remove(); }, 800);
+      /* the loading line: the fill eases toward how far loading has got, but is paced so it never
+         finishes sooner than MINLOAD (it should read as loading); full, it holds a moment, fades,
+         and the cloud unfolds from the same point */
+      var loadEl = document.getElementById('load'), loadFill = loadEl.firstChild, loadT0 = performance.now();
+      var loadP = 0, loadGot = 0, loadReal = false, loaded = false, loadEnd = 0, loadLast = loadT0;
+      var MINLOAD = REDUCE ? 0 : 2600;
+      function finishLoad() { loaded = true; }
+      function loadTick(now) {
+        var dt = Math.min(0.1, (now - loadLast) / 1000); loadLast = now;
+        var t = MINLOAD ? Math.min(1, (now - loadT0) / MINLOAD) : 1;
+        var target = Math.min(0.9 * (1 - Math.pow(1 - t, 2.2)), loadReal ? 0.9 * loadGot : 0.9);
+        if (loaded && t >= 1) target = 1;
+        loadP += (target - loadP) * (1 - Math.exp(-dt / 0.28));
+        loadFill.style.transform = 'scaleX(' + loadP.toFixed(4) + ')';
+        if (target === 1 && loadP > 0.995) {
+          if (!loadEnd) loadEnd = now;
+          if (now - loadEnd > 250) {           /* held full: fade out, and unfold as it goes */
+            loadEl.classList.add('done');
+            setTimeout(function () { unfold(); drum.classList.remove('wait'); }, 250);
+            setTimeout(function () { loadEl.remove(); }, 800);
+            return;
+          }
+        }
+        requestAnimationFrame(loadTick);
       }
+      requestAnimationFrame(loadTick);
       setTimeout(finishLoad, 10000);   /* never keep the cloud waiting longer than this */
       fetch('/archive1/index.html').then(function (r) {
         var total = +r.headers.get('content-length') || 0, packed = r.headers.get('content-encoding');
@@ -159,7 +177,7 @@
         return rd.read().then(function step(x) {
           if (x.done) return t + dec.decode();
           got += x.value.length; t += dec.decode(x.value, { stream: true });
-          if (total && !packed) { loadReal = true; setLoad(Math.min(0.97, got / total)); }
+          if (total && !packed) { loadReal = true; loadGot = Math.min(1, got / total); }
           return rd.read().then(step);
         });
       }).then(function (t) {
@@ -565,7 +583,10 @@
       try {
         if (!REDUCE && !localStorage.getItem('a2-hint')) {
           localStorage.setItem('a2-hint', '1');
-          setTimeout(function () { if (!rdrag && rtarget === null) { hint = performance.now(); runDrum(); } }, 1700);
+          (function later() {   /* counted from when the wheel appears */
+            if (!opened) { setTimeout(later, 300); return; }
+            setTimeout(function () { if (!rdrag && rtarget === null) { hint = performance.now(); runDrum(); } }, 1700);
+          })();
         }
       } catch (err) {}
 
