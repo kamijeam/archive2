@@ -584,7 +584,7 @@
       }, { passive: false });
 
       function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-      function closeBox() { sel = -1; box.classList.remove('show'); }
+      function closeBox() { sel = -1; clearTimeout(swapT); box.classList.remove('show'); }
       function tap(x, y) {
         var best = -1, bd = 1e9;
         for (var k = 0; k < proj.length; k++) {
@@ -611,6 +611,20 @@
         if (dir === 0 || dir === 2) walkReset(i);
         clearTimeout(swapT);
         var old = box.querySelector('.in');
+        if (dir === 2) {
+          /* genre intro: the camera sets off at once, the box arrives as the spiral settles */
+          var wait = DUR + STAGGER - 150;
+          /* fill it once any old box has faded, so the lift can aim at its real height */
+          swapT = setTimeout(function () {
+            if (sel !== i) return;
+            box.innerHTML = '<div class="in">' + boxHTML(P[i]) + '</div>';
+            box.scrollTop = 0;
+            swapT = setTimeout(function () { if (sel === i) box.classList.add('show'); }, wait - 300);
+          }, 300);
+          focusPoint(i, DUR + STAGGER + 200);
+          ringT = performance.now() + wait;
+          return;
+        }
         if (!dir || !old || !box.classList.contains('show')) {
           box.innerHTML = '<div class="in">' + boxHTML(P[i]) + '</div>';
           box.scrollTop = 0;
