@@ -436,7 +436,7 @@
       var ITEMS = [['', 'すべて']].concat(GENRES.filter(function (g) {
         return P.some(function (p) { return p[6] === g[0]; });
       }));
-      var NI = ITEMS.length, STEP = 360 / NI, RAD = 160, PX = 64;
+      var NI = ITEMS.length, STEP = 360 / NI, RAD = 140, PX = 64;
       var els = ITEMS.map(function (g, k) {
         var s = document.createElement('span');
         s.textContent = g[1];
