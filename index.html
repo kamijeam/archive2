@@ -18,32 +18,37 @@
       .drum {
         position: fixed;
         left: 0; right: 0;
-        bottom: calc(8px + env(safe-area-inset-bottom));
-        height: 48px;
-        perspective: 520px;
+        bottom: calc(6px + env(safe-area-inset-bottom));
+        height: 66px;
+        perspective: 640px;
+        perspective-origin: 50% 0%;
         touch-action: none;
         cursor: grab;
       }
-      .drum .ring { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(-170px); }
+      .drum .ring { position: absolute; left: 0; right: 0; top: 20px; height: 40px; transform-style: preserve-3d; }
       .drum span {
         position: absolute;
-        left: 50%; top: 8px;
+        left: 50%; top: 0;
         white-space: nowrap;
-        padding: 7px 14px;
+        padding: 8px 15px;
         border-radius: 999px;
         background: #fff;
         color: #1d1d1f;
         font-size: 13px;
         line-height: 1.2;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.03);
-        backface-visibility: hidden; -webkit-backface-visibility: hidden;
-        transition: background 0.2s ease, color 0.2s ease;
+        letter-spacing: 0.02em;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+        will-change: transform, opacity, filter;
+        transition: background 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
       }
-      .drum span.f { background: #1d1d1f; color: #fff; }
+      .drum span.f {
+        background: #1d1d1f; color: #fff;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12);
+      }
       .box {
         position: fixed;
         left: 50%;
-        bottom: calc(60px + env(safe-area-inset-bottom));
+        bottom: calc(76px + env(safe-area-inset-bottom));
         width: min(520px, calc(100% - 32px));
         max-height: 44vh;
         overflow-y: auto;
@@ -114,7 +119,7 @@
       var ITEMS = [['', 'すべて']].concat(GENRES.filter(function (g) {
         return P.some(function (p) { return p[6] === g[0]; });
       }));
-      var NI = ITEMS.length, STEP = 360 / NI, RAD = 170, PX = 70;
+      var NI = ITEMS.length, STEP = 360 / NI, RAD = 165, PX = 70, TILT = 14;
       var els = ITEMS.map(function (g, k) {
         var s = document.createElement('span');
         s.textContent = g[1];
@@ -124,11 +129,19 @@
       });
       var rot = 0, rvel = 0, rtarget = null, rdrag = false, rrun = false, chosen = 0;
       function wrap(d) { d = ((d % NI) + NI) % NI; return d > NI / 2 ? d - NI : d; }
+      /* every label sits on a ring seen slightly from above and always faces the viewer;
+         nearer = larger, sharper and darker, the far side stays as a faint blurred ring */
       function placeDrum() {
         els.forEach(function (s, k) {
-          var d = wrap(k - rot), th = d * STEP, c = Math.cos(th * Math.PI / 180);
-          s.style.transform = 'translateX(-50%) rotateY(' + th + 'deg) translateZ(' + RAD + 'px)';
-          s.style.opacity = c > 0 ? Math.pow(c, 9).toFixed(3) : 0;
+          var d = wrap(k - rot), th = d * STEP * Math.PI / 180;
+          var c = Math.cos(th), x = Math.sin(th) * RAD, z = (c - 1) * RAD;
+          var y = (1 - c) * -RAD * Math.sin(TILT * Math.PI / 180);
+          var near = (c + 1) / 2;
+          var lift = Math.max(0, (c - 0.92) / 0.08);
+          s.style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,' + z.toFixed(2) + 'px) translateX(-50%) scale(' + (1 + 0.08 * lift).toFixed(3) + ')';
+          s.style.opacity = (0.05 + 0.95 * Math.pow(near, 10)).toFixed(3);
+          s.style.filter = near > 0.97 ? 'none' : 'blur(' + ((1 - near) * 2.6).toFixed(2) + 'px)';
+          s.style.zIndex = Math.round(near * 100);
           s.style.pointerEvents = c > 0.5 ? 'auto' : 'none';
           s.classList.toggle('f', k === chosen && Math.abs(d) < 0.3);
         });
@@ -144,11 +157,12 @@
         if (!rdrag) {
           if (rtarget === null) {
             rot += rvel; rvel *= 0.9;
-            if (Math.abs(rvel) < 0.03) { rtarget = Math.round(rot); choose(rtarget); }
+            if (Math.abs(rvel) < 0.05) { rtarget = Math.round(rot + rvel * 3); choose(rtarget); }
           } else {
             var d = rtarget - rot;
-            rot += d * 0.2;
-            if (Math.abs(d) < 0.002) { rot = rtarget; placeDrum(); rrun = false; return; }
+            rvel = (rvel + d * 0.09) * 0.8;
+            rot += rvel;
+            if (Math.abs(d) < 0.002 && Math.abs(rvel) < 0.002) { rot = rtarget; rvel = 0; placeDrum(); rrun = false; return; }
           }
         }
         placeDrum();
@@ -179,7 +193,7 @@
         if (!dMoved) {
           var t = e.target.closest ? e.target.closest('span') : null;
           rvel = 0;
-          if (t) { var k = +t.dataset.k; rtarget = rot + wrap(k - rot); choose(k); }
+          if (t) { var k = +t.dataset.k; rtarget = Math.round(rot + wrap(k - rot)); choose(k); }
           else { rtarget = Math.round(rot); }
         } else if (performance.now() - dT > 80) { rvel = 0; }
         runDrum();
