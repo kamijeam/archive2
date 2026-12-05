@@ -524,9 +524,8 @@
           rotateBy(vx, vy); vx *= 0.965; vy *= 0.965;
         }
         /* drift: eases in over 1.5 s once nobody has touched it for 1.2 s */
-        /* all: always turning, picking up again 1.2 s after a touch, even with a box open.
-           genre: the spiral rests while a box is open. */
-        var idle = down || (genre && sel >= 0) ? 0 : clamp01((now - lastTouch - 1200) / 1500);
+        /* always turning, in a genre too, picking up again 1.2 s after a touch, even with a box open */
+        var idle = down ? 0 : clamp01((now - lastTouch - 1200) / 1500);
         drift += ((REDUCE ? 0 : idle * (genre ? 0.16 : 0.15)) - drift) * 0.05;
         if (!turn && drift > 0.001) {
           var spd = drift * 3.2 / Math.min(W, H);
