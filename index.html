@@ -388,7 +388,14 @@
 
       /* ---------- one loop: tweens, turn to front, inertia, idle drift ---------- */
       function loop() {
+        requestAnimationFrame(loop);
+        try { frame(); } catch (err) { turn = null; }
+      }
+      var M0 = M.slice();
+      function frame() {
         var now = performance.now();
+        /* a finger whose end was never reported must not hold the cloud still for good */
+        if (down && now - lastTouch > 4000) { ptrs = {}; down = false; }
         stepTweens(now);
         if (turn) {
           var t = clamp01((now - turn.start) / turn.dur);
@@ -414,9 +421,12 @@
             M = mul(axisRot(ax / al, ay / al, az / al, spd), M);
           }
         }
+        /* keep M a clean rotation: rounding piles up while it turns for minutes */
+        if (!M.every(isFinite)) { M = M0.slice(); turn = null; }
+        else if (!turn) M = toM(normQ(toQ(M)));
         draw();
-        requestAnimationFrame(loop);
       }
+      function normQ(q) { var l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return q.map(function (v) { return v / l; }); }
 
       /* ---------- genre wheel ---------- */
       var ITEMS = [['', 'すべて']].concat(GENRES.filter(function (g) {
@@ -671,7 +681,8 @@
         else { if (wpos > 0) wpos--; else { walk.unshift(k); wpos = 0; } }
       }
       function neighbour(i, step) {
-        if (!genre) return walk[wpos] === i ? peekWalk(step) : -1;
+        /* a box opened elsewhere (e.g. stepped through in a genre): start the walk from it */
+        if (!genre) { if (walk[wpos] !== i) walkReset(i); return peekWalk(step); }
         var ch = CHAIN[genre];
         for (var k = ch.indexOf(i) + step; k >= 0 && k < ch.length; k += step) if (P[ch[k]][5]) return ch[k];
         return -1;
