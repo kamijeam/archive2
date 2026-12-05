@@ -235,9 +235,40 @@
           var cs = getComputedStyle(document.documentElement);
           INK = cs.getPropertyValue('--ink').trim(); ACCENT = cs.getPropertyValue('--accent').trim(); BG = cs.getPropertyValue('--bg').trim();
           document.querySelector('meta[name=theme-color]').setAttribute('content', BG);
+          buildAlpha();
         };
         if (darkMQ.addEventListener) darkMQ.addEventListener('change', onScheme); else if (darkMQ.addListener) darkMQ.addListener(onScheme);
       }
+      /* night is tuned to read like day: every strength (dots, threads) is turned into the one that
+         gives the same lightness difference from the ground as it has in day, since light on dark
+         otherwise reads stronger, above all the faint threads and the far dots */
+      var DAY_BG = [245, 245, 247], DAY_INK = [29, 29, 31], ALUT = null;
+      function hexRGB(h) {
+        h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&');
+        return [0, 2, 4].map(function (k) { return parseInt(h.substr(k, 2), 16); });
+      }
+      function Lstar(c) {
+        var y = 0;
+        [0.2126, 0.7152, 0.0722].forEach(function (w, k) { var v = c[k] / 255; y += w * (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); });
+        return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+      }
+      function mixC(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+      function buildAlpha() {
+        var bg = hexRGB(BG), ink = hexRGB(INK), lb = Lstar(bg), ld = Lstar(DAY_BG);
+        if (lb > 50) { ALUT = null; return; }
+        ALUT = new Float32Array(257);
+        for (var k = 0, j = 0; k <= 256; k++) {
+          var want = ld - Lstar(mixC(DAY_BG, DAY_INK, k / 256));
+          while (j < 1024 && Lstar(mixC(bg, ink, j / 1024)) - lb < want) j++;
+          ALUT[k] = j / 1024;
+        }
+      }
+      function AF(a) {
+        if (!ALUT) return a;
+        var x = Math.max(0, Math.min(1, a)) * 256, i = Math.floor(x);
+        return i >= 256 ? ALUT[256] : ALUT[i] + (ALUT[i + 1] - ALUT[i]) * (x - i);
+      }
+      buildAlpha();
       var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       var cv = document.getElementById('c');
@@ -447,7 +478,7 @@
             var m = Math.min(mix[a.i], mix[b.i]);
             if (m < 0.01) continue;
             var dp = clamp01(((a.z + b.z) / 2 + 1.1) / 2.2);
-            ctx.globalAlpha = line.v * m * (0.3 + 0.7 * dp);
+            ctx.globalAlpha = AF(line.v * m * (0.3 + 0.7 * dp));
             ctx.lineWidth = 0.4 + 0.9 * dp;
             /* smooth curve through the points (Catmull-Rom as a cubic Bezier) */
             var p0 = proj[ch[j > 1 ? j - 2 : j - 1]], p3 = proj[ch[j + 1 < ch.length ? j + 1 : j]];
@@ -462,7 +493,7 @@
         for (var k = 0; k < order.length; k++) {
           var q = order[k];
           var depth = clamp01((q.z + 1.1) / 2.2);
-          ctx.globalAlpha = q.i === sel ? 1 : (0.18 + 0.72 * depth) * (0.03 + 0.97 * mix[q.i]);
+          ctx.globalAlpha = q.i === sel ? 1 : AF((0.18 + 0.72 * depth) * (0.03 + 0.97 * mix[q.i]));
           ctx.fillStyle = q.i === sel ? ACCENT : INK;
           ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill();
           if (q.i === sel) {
