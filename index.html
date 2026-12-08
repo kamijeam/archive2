@@ -152,11 +152,11 @@
         opacity: 0; transform: translateY(-64px); pointer-events: none;
         /* put away it is fully hidden: Safari tints the status bar from a bar it finds at the top */
         visibility: hidden;
-        transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.35s;
+        transition: opacity 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.12), visibility 0s linear 0.55s;
       }
       .srch.drag { transition: none; visibility: visible; }
       .srch.open { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
-      .srch.open ~ .grip, .srch.drag ~ .grip, .grip.wait { opacity: 0; }
+      .srch.open ~ .grip, .grip.wait { opacity: 0; }
       .pull.off { pointer-events: none; }
       .srch form { display: flex; align-items: center; margin: 0; }
       .srch .field {
@@ -500,7 +500,7 @@
 
       /* ---------- draw: flat ink dots, depth told by size and strength only ---------- */
       var proj = [];
-      var lift = 0, ringT = 0;
+      var lift = 0, ringT = 0, pullOff = 0, pullHeld = false;
       function liftTarget() {
         if (sel < 0) return 0;
         var top = box.offsetTop || H * 0.55;
@@ -509,10 +509,11 @@
       }
       function draw() {
         lift += (liftTarget() - lift) * 0.09;
+        if (!pullHeld) pullOff += (0 - pullOff) * 0.1;
         var open = H ? clamp01(lift / (H * 0.2)) : 0;
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         ctx.clearRect(0, 0, W, H);
-        var cx = W / 2, cy = H / 2 - 24 - lift;
+        var cx = W / 2, cy = H / 2 - 24 - lift + pullOff;
         var sc = Math.min(W * 0.38, H * 0.27) * zoom * (1 - 0.18 * open);
         var F = 2.6;
         proj.length = 0;
@@ -946,7 +947,6 @@
       function openSearch() {
         if (sOpen) return;
         sOpen = true;
-        srch.classList.remove('drag'); srch.style.transform = srch.style.opacity = '';
         srch.classList.add('open'); pull.classList.add('off');
         sq.focus();
         /* search covers every note: the wheel steps aside and goes back to すべて */
@@ -984,25 +984,40 @@
       scancel.addEventListener('pointerdown', function (e) { e.preventDefault(); });
       scancel.addEventListener('mousedown', function (e) { e.preventDefault(); });
       scancel.addEventListener('click', closeSearch);
-      /* the pull: the bar follows the finger down; far enough, it opens (a plain tap opens it too) */
-      var pl = null, PULL_OPEN = 56;
+      /* the pull: the bar is drawn down with the finger, the grip stretches and the cloud gives a
+         little; past PULL_OPEN it holds against the finger, and let go there it opens (a tap opens it too) */
+      var pl = null, PULL_OPEN = 96, grip = document.getElementById('grip');
+      function pullEff(d) { return d <= PULL_OPEN ? d : PULL_OPEN + Math.sqrt(d - PULL_OPEN) * 5; }
+      function pullShow(d) {
+        var e = pullEff(d), k = Math.min(1, e / PULL_OPEN), over = Math.max(0, e - PULL_OPEN);
+        var kk = k;   /* straight with the finger: the bar is drawn down, not popped in */
+        srch.style.transform = 'translateY(' + (-64 * (1 - kk) + over * 0.6).toFixed(1) + 'px) scale(' + (0.92 + 0.08 * kk).toFixed(3) + ')';
+        srch.style.opacity = Math.pow(k, 1.6).toFixed(3);
+        grip.style.transform = 'translateY(' + (e * 0.35).toFixed(1) + 'px) scaleX(' + (1 + 0.6 * k).toFixed(3) + ')';
+        grip.style.opacity = (1 - kk).toFixed(3);
+        pullOff = e * 0.3;
+      }
+      function pullClear() {
+        srch.classList.remove('drag'); srch.style.transform = srch.style.opacity = '';
+        grip.style.transform = grip.style.opacity = '';
+        pullHeld = false;
+      }
       pull.addEventListener('pointerdown', function (e) {
         pl = { id: e.pointerId, y: e.clientY, d: 0 };
         try { pull.setPointerCapture(e.pointerId); } catch (err) {}
-        srch.classList.add('drag');
+        srch.classList.add('drag'); pullHeld = true;
       });
       pull.addEventListener('pointermove', function (e) {
         if (!pl || pl.id !== e.pointerId) return;
         pl.d = Math.max(0, e.clientY - pl.y);
-        var k = Math.min(1, pl.d / PULL_OPEN), over = Math.max(0, pl.d - PULL_OPEN);
-        srch.style.transform = 'translateY(' + (-64 * (1 - k) + Math.sqrt(over) * 2).toFixed(1) + 'px)';
-        srch.style.opacity = (k * k).toFixed(3);
+        pullShow(pl.d);
       });
       function pullUp(e) {
         if (!pl || pl.id !== e.pointerId) return;
         var d = pl.d; pl = null;
-        if (e.type === 'pointerup' && (d >= PULL_OPEN || d < 6)) { openSearch(); return; }
-        srch.classList.remove('drag'); srch.style.transform = srch.style.opacity = '';
+        /* the bar settles from where the finger left it */
+        pullClear();
+        if (e.type === 'pointerup' && (d >= PULL_OPEN || d < 6)) openSearch();
       }
       pull.addEventListener('pointerup', pullUp);
       pull.addEventListener('pointercancel', pullUp);
