@@ -150,10 +150,12 @@
         position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 12px);
         z-index: 7;
         opacity: 0; transform: translateY(-64px); pointer-events: none;
-        transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+        /* put away it is fully hidden: Safari tints the status bar from a bar it finds at the top */
+        visibility: hidden;
+        transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.35s;
       }
-      .srch.drag { transition: none; }
-      .srch.open { opacity: 1; transform: none; pointer-events: auto; }
+      .srch.drag { transition: none; visibility: visible; }
+      .srch.open { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
       .srch.open ~ .grip, .srch.drag ~ .grip, .grip.wait { opacity: 0; }
       .pull.off { pointer-events: none; }
       .srch form { display: flex; align-items: center; margin: 0; }
