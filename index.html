@@ -135,9 +135,11 @@
       /* search (iOS style): pull down from the top to bring it out. A short bar at the top says it is there */
       :root { --sf-fill: rgba(120, 120, 128, 0.12); --sf-2nd: rgba(60, 60, 67, 0.6); --sf-blue: #007aff; --sf-grip: rgba(60, 60, 67, 0.22); }
       html[data-theme="night"] { --sf-fill: rgba(118, 118, 128, 0.24); --sf-2nd: rgba(235, 235, 245, 0.6); --sf-blue: #0a84ff; --sf-grip: rgba(235, 235, 245, 0.25); }
+      /* starts below the status bar: Safari tints the status bar from a fixed layer touching the top edge,
+         and a clear one turned it grey */
       .pull {
-        position: fixed; left: 0; right: 0; top: 0;
-        height: calc(env(safe-area-inset-top) + 96px);
+        position: fixed; left: 0; right: 0; top: env(safe-area-inset-top);
+        height: 96px;
         touch-action: none; z-index: 5;
       }
       .grip {
@@ -175,6 +177,8 @@
         -webkit-user-select: text; user-select: text;
       }
       .srch input::placeholder { color: var(--sf-2nd); }
+      /* no cursor while the bar is still sliding in: it would trail behind the moving field */
+      .srch.moving input { caret-color: transparent; }
       .srch input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
       .srch .cancel {
         flex: 0 0 auto; margin-left: 4px; height: 30px; padding: 0 0 0 8px;
@@ -947,7 +951,8 @@
       function openSearch() {
         if (sOpen) return;
         sOpen = true;
-        srch.classList.add('open'); pull.classList.add('off');
+        srch.classList.add('open', 'moving'); pull.classList.add('off');
+        setTimeout(function () { srch.classList.remove('moving'); }, 600);
         sq.focus();
         /* search covers every note: the wheel steps aside and goes back to すべて */
         drum.classList.add('wait');
