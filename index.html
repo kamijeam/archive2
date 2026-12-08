@@ -158,30 +158,30 @@
       .pull.off { pointer-events: none; }
       .srch form { display: flex; align-items: center; margin: 0; }
       .srch .field {
-        position: relative; flex: 1 1 auto; min-width: 0; height: 36px; border-radius: 10px;
+        position: relative; flex: 1 1 auto; min-width: 0; height: 30px; border-radius: 8px;
         /* the iOS fill laid over the ground, so the cloud doesn't show through it */
         background: linear-gradient(var(--sf-fill), var(--sf-fill)), var(--bg);
         color: var(--sf-2nd);
       }
-      .srch .field svg { position: absolute; left: 8px; top: 10px; display: block; }
+      .srch .field svg { position: absolute; left: 9px; top: 9px; display: block; }
       .srch input {
-        display: block; width: 100%; height: 36px; box-sizing: border-box;
-        border: 0; outline: 0; border-radius: 10px; background: transparent;
-        padding: 0 8px 0 30px; margin: 0;
-        font: inherit; font-size: 17px; color: var(--ink);
+        display: block; width: 100%; height: 30px; box-sizing: border-box;
+        border: 0; outline: 0; border-radius: 8px; background: transparent;
+        padding: 0 8px 0 28px; margin: 0;
+        font: inherit; font-size: 14px; letter-spacing: 0.01em; color: var(--ink);
         -webkit-appearance: none; appearance: none;
         -webkit-user-select: text; user-select: text;
       }
       .srch input::placeholder { color: var(--sf-2nd); }
       .srch input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
       .srch .cancel {
-        flex: 0 0 auto; margin-left: 4px; height: 36px; padding: 0 0 0 8px;
-        border: 0; background: none; font: inherit; font-size: 17px; color: var(--sf-blue);
+        flex: 0 0 auto; margin-left: 4px; height: 30px; padding: 0 0 0 8px;
+        border: 0; background: none; font: inherit; font-size: 14px; letter-spacing: 0.01em; color: var(--sf-blue);
         cursor: pointer;
       }
       .srch .cnt {
-        margin: 10px 4px 0; min-height: 16px;
-        font-size: 13px; line-height: 16px; color: var(--muted);
+        margin: 9px 4px 0; min-height: 14px;
+        font-size: 11.5px; line-height: 14px; letter-spacing: 0.08em; color: var(--muted);
         font-variant-numeric: tabular-nums; pointer-events: none;
       }
     </style>
@@ -200,7 +200,7 @@
     <div class="srch" id="srch">
       <form id="sform" role="search" autocomplete="off">
         <div class="field">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="5.3" fill="none" stroke="currentColor" stroke-width="1.7"/><line x1="10.8" y1="10.8" x2="14.8" y2="14.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="5.3" fill="none" stroke="currentColor" stroke-width="1.7"/><line x1="10.8" y1="10.8" x2="14.8" y2="14.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           <input id="sq" type="search" enterkeyhint="search" placeholder="検索" aria-label="メモを検索" />
         </div>
         <button type="button" class="cancel" id="scancel">キャンセル</button>
