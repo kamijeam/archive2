@@ -131,6 +131,59 @@
       /* while loading only the line shows: the genre wheel waits */
       .drum { transition: opacity 0.8s ease; }
       .drum.wait { opacity: 0; pointer-events: none; }
+
+      /* search (iOS style): pull down from the top to bring it out. A short bar at the top says it is there */
+      :root { --sf-fill: rgba(120, 120, 128, 0.12); --sf-2nd: rgba(60, 60, 67, 0.6); --sf-blue: #007aff; --sf-grip: rgba(60, 60, 67, 0.22); }
+      html[data-theme="night"] { --sf-fill: rgba(118, 118, 128, 0.24); --sf-2nd: rgba(235, 235, 245, 0.6); --sf-blue: #0a84ff; --sf-grip: rgba(235, 235, 245, 0.25); }
+      .pull {
+        position: fixed; left: 0; right: 0; top: 0;
+        height: calc(env(safe-area-inset-top) + 96px);
+        touch-action: none; z-index: 5;
+      }
+      .grip {
+        position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px);
+        width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
+        background: var(--sf-grip); pointer-events: none; z-index: 6;
+        transition: opacity 0.3s ease;
+      }
+      .srch {
+        position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 12px);
+        z-index: 7;
+        opacity: 0; transform: translateY(-64px); pointer-events: none;
+        transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .srch.drag { transition: none; }
+      .srch.open { opacity: 1; transform: none; pointer-events: auto; }
+      .srch.open ~ .grip, .srch.drag ~ .grip, .grip.wait { opacity: 0; }
+      .pull.off { pointer-events: none; }
+      .srch form { display: flex; align-items: center; margin: 0; }
+      .srch .field {
+        position: relative; flex: 1 1 auto; min-width: 0; height: 36px; border-radius: 10px;
+        /* the iOS fill laid over the ground, so the cloud doesn't show through it */
+        background: linear-gradient(var(--sf-fill), var(--sf-fill)), var(--bg);
+        color: var(--sf-2nd);
+      }
+      .srch .field svg { position: absolute; left: 8px; top: 10px; display: block; }
+      .srch input {
+        display: block; width: 100%; height: 36px; box-sizing: border-box;
+        border: 0; outline: 0; border-radius: 10px; background: transparent;
+        padding: 0 8px 0 30px; margin: 0;
+        font: inherit; font-size: 17px; color: var(--ink);
+        -webkit-appearance: none; appearance: none;
+        -webkit-user-select: text; user-select: text;
+      }
+      .srch input::placeholder { color: var(--sf-2nd); }
+      .srch input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+      .srch .cancel {
+        flex: 0 0 auto; margin-left: 4px; height: 36px; padding: 0 0 0 8px;
+        border: 0; background: none; font: inherit; font-size: 17px; color: var(--sf-blue);
+        cursor: pointer;
+      }
+      .srch .cnt {
+        margin: 10px 4px 0; min-height: 16px;
+        font-size: 13px; line-height: 16px; color: var(--muted);
+        font-variant-numeric: tabular-nums; pointer-events: none;
+      }
     </style>
     <script>
       /* pick day or night before anything is drawn, so a dark phone never flashes white */
@@ -143,6 +196,18 @@
     <div class="load" id="load"><i></i></div>
     <div class="box" id="box"></div>
     <div class="drum wait" id="drum"><div class="ring" id="ring"></div></div>
+    <div class="pull" id="pull"></div>
+    <div class="srch" id="srch">
+      <form id="sform" role="search" autocomplete="off">
+        <div class="field">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="5.3" fill="none" stroke="currentColor" stroke-width="1.7"/><line x1="10.8" y1="10.8" x2="14.8" y2="14.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <input id="sq" type="search" enterkeyhint="search" placeholder="検索" aria-label="メモを検索" />
+        </div>
+        <button type="button" class="cancel" id="scancel">キャンセル</button>
+      </form>
+      <p class="cnt" id="scnt" aria-live="polite"></p>
+    </div>
+    <div class="grip wait" id="grip"></div>
     <script>
       /* positions and genres come from build.py, so the cloud can appear at once;
          the texts are read from the archive page and filled in when they arrive */
@@ -172,7 +237,7 @@
           if (!loadEnd) loadEnd = now;
           if (now - loadEnd > 250) {           /* held full: fade out, and unfold as it goes */
             loadEl.classList.add('done');
-            setTimeout(function () { unfold(); drum.classList.remove('wait'); }, 250);
+            setTimeout(function () { unfold(); drum.classList.remove('wait'); document.getElementById('grip').classList.remove('wait'); }, 250);
             setTimeout(function () { loadEl.remove(); }, 800);
             return;
           }
@@ -289,7 +354,8 @@
       var MOV = P.map(function () { return null; });
       var mix = P.map(function () { return 0; });
       var FADE = P.map(function () { return null; });
-      function active(i) { return !genre || P[i][6] === genre; }
+      var HIT = {};   /* search hits, while genre is '?' */
+      function active(i) { return !genre || (genre === '?' ? !!HIT[i] : P[i][6] === genre); }
       function tween(i, to, a, delay, dur, now) {
         MOV[i] = { from: POS[i].slice(), to: to, start: now + delay, dur: dur };
         FADE[i] = { from: mix[i], to: a, start: now + delay, dur: dur };
@@ -476,6 +542,8 @@
           for (var j = 1; j < ch.length; j++) {
             var a = proj[ch[j - 1]], b = proj[ch[j]];
             var m = Math.min(mix[a.i], mix[b.i]);
+            /* only the chosen set's own thread is drawn clear (search hits keep their genre threads faint) */
+            if (genre && g !== genre) m = Math.min(m, BACK);
             if (m < 0.01) continue;
             var dp = clamp01(((a.z + b.z) / 2 + 1.1) / 2.2);
             ctx.globalAlpha = AF(line.v * m * (0.3 + 0.7 * dp));
@@ -838,6 +906,104 @@
       }
       box.addEventListener('pointerup', boxUp);
       box.addEventListener('pointercancel', boxUp);
+
+      /* ---------- search: pull down from the top; hits gather like a genre and are walked the same way ---------- */
+      var srch = document.getElementById('srch'), pull = document.getElementById('pull');
+      var sq = document.getElementById('sq'), scnt = document.getElementById('scnt');
+      var sOpen = false, sTerms = '', sTimer = null;
+      function fold(s) {
+        s = (s.normalize ? s.normalize('NFKC') : s).toLowerCase();
+        return s.replace(/[\u3041-\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); });
+      }
+      function query(live) {
+        clearTimeout(sTimer);
+        var q = fold(sq.value).replace(/^\s+|\s+$/g, '');
+        if (!q) { clearQuery(); return; }
+        if (q === sTerms && genre === '?') return;
+        sTerms = q;
+        var terms = q.split(/\s+/), hits = [];
+        HIT = {};
+        for (var i = 0; i < P.length; i++) {
+          if (!P[i][5]) continue;
+          var hay = fold(P[i][4] + ' ' + P[i][5]), ok = true;
+          for (var k = 0; k < terms.length; k++) if (hay.indexOf(terms[k]) < 0) { ok = false; break; }
+          if (ok) { HIT[i] = 1; hits.push(i); }
+        }
+        hits.sort(function (a, b) { return (P[b][7] - P[a][7]) || (P[a][8] - P[b][8]); });
+        CHAIN['?'] = hits;
+        scnt.textContent = hits.length + '件';
+        genre = '?';
+        closeBox();
+        arrange();
+      }
+      function clearQuery() {
+        clearTimeout(sTimer);
+        sTerms = ''; scnt.textContent = '';
+        if (genre === '?') { genre = ''; HIT = {}; delete CHAIN['?']; closeBox(); arrange(); }
+      }
+      function openSearch() {
+        if (sOpen) return;
+        sOpen = true;
+        srch.classList.remove('drag'); srch.style.transform = srch.style.opacity = '';
+        srch.classList.add('open'); pull.classList.add('off');
+        sq.focus();
+        /* search covers every note: the wheel steps aside and goes back to すべて */
+        drum.classList.add('wait');
+        rot = 0; rtarget = 0; rvel = 0; pending = null; placeDrum();
+        if (genre) { genre = ''; closeBox(); arrange(); }
+      }
+      function closeSearch() {
+        sOpen = false;
+        sq.value = '';
+        clearQuery();
+        sq.blur();
+        srch.classList.remove('open'); pull.classList.remove('off');
+        drum.classList.remove('wait');
+      }
+      function liveQuery() { clearTimeout(sTimer); sTimer = setTimeout(function () { query(true); }, 180); }
+      sq.addEventListener('input', function (e) {
+        if (!sq.value) clearQuery();
+        else if (!e.isComposing) liveQuery();
+      });
+      sq.addEventListener('compositionend', liveQuery);
+      sq.addEventListener('search', function () { if (!sq.value) clearQuery(); });
+      /* the search key: search now, put the keyboard away, and open the first hit */
+      document.getElementById('sform').addEventListener('submit', function (e) {
+        e.preventDefault();
+        query(false);
+        sq.blur();
+        if (genre === '?') genreIntro('?');
+      });
+      /* leaving an empty field puts the search away again */
+      sq.addEventListener('blur', function () {
+        setTimeout(function () { if (sOpen && !sq.value && document.activeElement !== sq) closeSearch(); }, 150);
+      });
+      var scancel = document.getElementById('scancel');
+      scancel.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+      scancel.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      scancel.addEventListener('click', closeSearch);
+      /* the pull: the bar follows the finger down; far enough, it opens (a plain tap opens it too) */
+      var pl = null, PULL_OPEN = 56;
+      pull.addEventListener('pointerdown', function (e) {
+        pl = { id: e.pointerId, y: e.clientY, d: 0 };
+        try { pull.setPointerCapture(e.pointerId); } catch (err) {}
+        srch.classList.add('drag');
+      });
+      pull.addEventListener('pointermove', function (e) {
+        if (!pl || pl.id !== e.pointerId) return;
+        pl.d = Math.max(0, e.clientY - pl.y);
+        var k = Math.min(1, pl.d / PULL_OPEN), over = Math.max(0, pl.d - PULL_OPEN);
+        srch.style.transform = 'translateY(' + (-64 * (1 - k) + Math.sqrt(over) * 2).toFixed(1) + 'px)';
+        srch.style.opacity = (k * k).toFixed(3);
+      });
+      function pullUp(e) {
+        if (!pl || pl.id !== e.pointerId) return;
+        var d = pl.d; pl = null;
+        if (e.type === 'pointerup' && (d >= PULL_OPEN || d < 6)) { openSearch(); return; }
+        srch.classList.remove('drag'); srch.style.transform = srch.style.opacity = '';
+      }
+      pull.addEventListener('pointerup', pullUp);
+      pull.addEventListener('pointercancel', pullUp);
 
       /* if the page is still magnified from before, snap it back to 1 */
       function unzoom() {
