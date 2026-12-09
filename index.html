@@ -130,7 +130,9 @@
         z-index: 5;
         width: min(520px, calc(100% - 32px));
         box-sizing: border-box;
-        padding: 10px 14px 4px 16px;
+        /* one grid: the same side margin on both edges; the hairline runs exactly between them, the play
+           mark's right edge ends where the line ends, and the title sits on the card's centre line */
+        padding: 14px 18px 5px;
         background: var(--card);
         -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
         border-radius: 18px;
@@ -144,7 +146,7 @@
       .player.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
       .box { transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), bottom 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
       body.playing .box { bottom: calc(70px + var(--plh, 64px) + 8px + env(safe-area-inset-bottom)); }
-      .player .prow { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; column-gap: 8px; align-items: center; }
+      .player .prow { display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; column-gap: 10px; align-items: center; height: 20px; }
       .player button {
         -webkit-appearance: none; appearance: none;
         flex: 0 0 auto;
@@ -153,14 +155,15 @@
         -webkit-tap-highlight-color: transparent;
       }
       .player button:active { opacity: 0.6; }
-      .player .pp { width: 28px; height: 28px; margin-right: -6px; color: var(--accent); }
-      .player .pp svg { width: 13px; height: 15px; fill: currentColor; }
+      .player .pp { position: relative; width: 20px; height: 20px; justify-content: flex-end; color: var(--accent); }
+      .player .pp::after { content: ""; position: absolute; inset: -12px; }   /* a finger-sized tap area */
+      .player .pp svg { width: 11px; height: 13px; fill: currentColor; }
       .player .pp .i-pause { display: none; }
       .player.on .pp .i-play { display: none; }
       .player.on .pp .i-pause { display: block; }
       .player .pmid { min-width: 0; text-align: center; }
       .player .ptitle {
-        font-size: 13px; font-weight: 600; line-height: 1.5; letter-spacing: 0.01em;
+        font-size: 13px; font-weight: 600; line-height: 20px; letter-spacing: 0.01em;
         color: var(--ink);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
@@ -168,7 +171,7 @@
       .player .ptime { display: none; }
       .player .pbar {
         -webkit-appearance: none; appearance: none;
-        display: block; width: 100%; height: 22px; margin: 1px 0 -3px; background: none;
+        display: block; width: 100%; height: 22px; margin: 1px 0 0; background: none;
         --p: 0%;
       }
       /* a hairline only: no knob shows, but an invisible one keeps a finger-sized grip for seeking */
