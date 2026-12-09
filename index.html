@@ -164,12 +164,8 @@
         color: var(--ink);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
-      .player .ptime {
-        margin-top: 3px;
-        font-size: 11.5px; line-height: 1; letter-spacing: 0.08em;
-        color: var(--muted);
-        font-variant-numeric: tabular-nums;
-      }
+      /* the card shows no running time: title and play only */
+      .player .ptime { display: none; }
       .player .pbar {
         -webkit-appearance: none; appearance: none;
         display: block; width: 100%; height: 18px; margin: 4px 0 0; background: none;
@@ -876,7 +872,7 @@
       }, { passive: false });
 
       function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-      function closeBox() { sel = -1; clearTimeout(swapT); box.classList.remove('show'); }
+      function closeBox() { if (typeof trKill === 'function') trKill(); sel = -1; clearTimeout(swapT); box.classList.remove('show'); }
       function tap(x, y) {
         var best = -1, bd = 1e9;
         for (var k = 0; k < proj.length; k++) {
@@ -899,6 +895,7 @@
       /* open a point; dir = +1 (newer, slides in from the right) / -1 (older) / 0 (plain open) */
       var swapT = 0;
       function openPoint(i, dir) {
+        if (typeof trKill === 'function') trKill();
         sel = i;
         if (dir === 0 || dir === 2) walkReset(i);
         clearTimeout(swapT);
@@ -994,45 +991,151 @@
         vx = vy = 0; drift = 0;
       }
 
-      /* swipe the box sideways: left = newer, right = older */
-      var bx = null, swipeFrom = 0, swipeV = 0;
+      /* swipe the box sideways: left = newer, right = older. It handles like the cloud: the notes sit
+         side by side on a strip that follows the finger one to one; let go and it glides on with the
+         speed the finger had, slowing the way a spun cloud does (the same 0.965 a frame), passing as
+         many notes as that speed carries it, and settles on one */
+      var bx = null, swipeFrom = 0, swipeV = 0, tr = null;
+      var GLIDE = 16.7 / (1 - 0.965);   /* how far (in ms of the release speed) a spun cloud coasts */
+      function chainOf(i, dir, n) {
+        var out = [], keepW = walk.slice(), keepP = wpos, cur = i;
+        for (var s = 0; s < n; s++) {
+          var nx = neighbour(cur, dir);
+          if (nx < 0) break;
+          if (!genre) stepWalk(dir, nx);
+          out.push(nx); cur = nx;
+        }
+        walk = keepW; wpos = keepP;
+        return out;
+      }
+      function trKill() {
+        if (!tr) return;
+        cancelAnimationFrame(tr.anim);
+        tr = null;
+        box.style.height = '';
+      }
+      function trStart() {
+        var cur = box.querySelector('.in');
+        if (!cur || sel < 0) return null;
+        var cs = getComputedStyle(box);
+        return {
+          start: sel, fwd: chainOf(sel, 1, 14), back: chainOf(sel, -1, 14), off: 0, anim: 0,
+          W: box.clientWidth || 320, cur: cur,
+          top: cur.offsetTop + box.scrollTop, left: cur.offsetLeft, w: cur.offsetWidth,
+          pad: (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0),
+          maxH: parseFloat(cs.maxHeight) || innerHeight * 0.44,
+          el: { 0: cur }, h: {}
+        };
+      }
+      function trIdx(j) { return j === 0 ? tr.start : j > 0 ? tr.fwd[j - 1] : tr.back[-j - 1]; }
+      function trEl(j) {
+        if (tr.el[j]) return tr.el[j];
+        var n = document.createElement('div');
+        n.className = 'in';
+        n.innerHTML = boxHTML(P[trIdx(j)]);
+        n.style.cssText = 'position:absolute;top:' + tr.top + 'px;left:' + tr.left + 'px;width:' + tr.w + 'px;pointer-events:none;visibility:hidden';
+        box.appendChild(n);
+        tr.el[j] = n;
+        return n;
+      }
+      function trH(j) { if (tr.h[j] == null) tr.h[j] = j === 0 ? tr.cur.offsetHeight : trEl(j).offsetHeight; return tr.h[j]; }
+      function trPaint() {
+        var W = tr.W, lo = -tr.back.length, hi = tr.fwd.length;
+        var f = Math.max(lo, Math.min(hi, -tr.off / W));
+        for (var j = Math.max(lo, Math.floor(f) - 1); j <= Math.min(hi, Math.ceil(f) + 1); j++) trEl(j);
+        for (var k in tr.el) {
+          var e = tr.el[k], x = (+k) * W + tr.off, far = Math.abs(x) > W * 1.15;
+          e.style.visibility = far ? 'hidden' : 'visible';
+          if (!far) {
+            e.style.transition = 'none';
+            e.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0)';
+            e.style.opacity = 1 - 0.45 * Math.min(1, Math.abs(x) / W);
+          }
+        }
+        /* the card's height moves between the two notes' heights as the strip passes */
+        var j0 = Math.floor(f), j1 = Math.ceil(f), h0 = trH(j0), h = h0 + (trH(j1) - h0) * (f - j0);
+        box.style.height = Math.min(h + tr.pad, tr.maxH) + 'px';
+        /* the point lit in the cloud follows the note passing the middle */
+        var near = trIdx(Math.round(f));
+        if (near !== sel) { sel = near; ringT = performance.now(); }
+      }
+      function trRelease(v) {
+        var W = tr.W, lo = -tr.back.length, hi = tr.fwd.length, here = Math.round(-tr.off / W);
+        var k = Math.round(-(tr.off + v * GLIDE) / W);
+        if (Math.abs(v) > 0.3 && k === here) k += v < 0 ? 1 : -1;
+        k = Math.max(lo, Math.min(hi, k));
+        /* glide in with the speed the finger had, easing to rest without overshoot */
+        var target = -k * W, x0 = tr.off - target, v0 = v * 1000, w = 9, t0 = performance.now();
+        cancelAnimationFrame(tr.anim);
+        (function step() {
+          if (!tr) return;
+          var s = (performance.now() - t0) / 1000;
+          var x = (x0 + (v0 + w * x0) * s) * Math.exp(-w * s);
+          tr.off = target + x;
+          trPaint();
+          if (s > 0.06 && Math.abs(x) < 1) { tr.off = target; trPaint(); trDone(k); return; }
+          tr.anim = requestAnimationFrame(step);
+        })();
+      }
+      function trDone(k) {
+        var t = tr; tr = null;
+        if (k === 0) {
+          for (var j in t.el) if (+j !== 0) t.el[j].remove();
+          t.cur.style.transform = 'none'; t.cur.style.opacity = 1; t.cur.style.visibility = '';
+          box.style.height = '';
+          sel = t.start;
+          return;
+        }
+        /* settle: walk the same steps for real, and leave just that note in the card */
+        var dir = k > 0 ? 1 : -1, cur = t.start;
+        for (var s = 0; s < Math.abs(k); s++) {
+          var nx = neighbour(cur, dir);
+          if (nx < 0) break;
+          if (!genre) stepWalk(dir, nx);
+          cur = nx;
+        }
+        sel = cur;
+        box.innerHTML = '<div class="in">' + boxHTML(P[cur]) + '</div>';
+        box.scrollTop = 0;
+        box.style.height = '';
+        if (genre) focusPoint(cur, 0);
+        ringT = performance.now();
+      }
       box.addEventListener('pointerdown', function (e) {
-        bx = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, h: false, px: e.clientX, pt: performance.now(), v: 0 };
+        bx = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, h: false, px: e.clientX, pt: performance.now(), v: 0, base: 0 };
+        /* catching the strip while it glides stops it under the finger, like catching the cloud */
+        if (tr) {
+          cancelAnimationFrame(tr.anim);
+          bx.h = true; bx.base = tr.off;
+          try { box.setPointerCapture(e.pointerId); } catch (err) {}
+        }
       });
       box.addEventListener('pointermove', function (e) {
         if (!bx || bx.id !== e.pointerId) return;
         var dx = e.clientX - bx.x, dy = e.clientY - bx.y;
         if (!bx.h) {
           if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            tr = trStart();
+            if (!tr) { bx = null; return; }
             bx.h = true;
+            bx.x = e.clientX; dx = 0;   /* start from here, so the text does not jump by the threshold */
             try { box.setPointerCapture(e.pointerId); } catch (err) {}
           } else return;
         }
+        if (!tr) return;
         bx.dx = dx;
         var now = performance.now(), dt = now - bx.pt;
         if (dt > 0) { bx.v = bx.v * 0.4 + ((e.clientX - bx.px) / dt) * 0.6; bx.px = e.clientX; bx.pt = now; }
-        var nx = neighbour(sel, dx < 0 ? 1 : -1);
-        var pull = nx < 0 ? dx * 0.2 : dx;
-        bx.pull = pull;
-        var c = box.querySelector('.in');
-        if (c) { c.style.transition = 'none'; c.style.transform = 'translateX(' + pull + 'px)'; c.style.opacity = 1 - Math.min(0.7, Math.abs(pull) / ((box.clientWidth || 320) * 1.1)); }
+        var raw = bx.base + dx, lo = -tr.fwd.length * tr.W, hi = tr.back.length * tr.W;
+        tr.off = raw < lo ? lo + (raw - lo) * 0.2 : raw > hi ? hi + (raw - hi) * 0.2 : raw;
+        trPaint();
       });
       function boxUp(e) {
         if (!bx || bx.id !== e.pointerId) return;
         var b = bx; bx = null;
-        if (!b.h) return;
+        if (!b.h || !tr) return;
         /* a stale speed (finger held still before lifting) does not count as a flick */
-        var v = performance.now() - b.pt > 90 ? 0 : b.v;
-        var flick = Math.abs(v) > 0.3 && Math.abs(b.dx) > 14 && (v < 0) === (b.dx < 0);
-        var nx = (Math.abs(b.dx) > 48 || flick) ? neighbour(sel, b.dx < 0 ? 1 : -1) : -1;
-        if (nx >= 0) {
-          if (!genre) stepWalk(b.dx < 0 ? 1 : -1, nx);
-          swipeFrom = b.pull || 0; swipeV = v;
-          openPoint(nx, b.dx < 0 ? 1 : -1);
-          return;
-        }
-        var c = box.querySelector('.in');
-        if (c) { c.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s ease'; c.style.transform = 'none'; c.style.opacity = 1; }
+        trRelease(performance.now() - b.pt > 90 ? 0 : b.v);
       }
       box.addEventListener('pointerup', boxUp);
       box.addEventListener('pointercancel', boxUp);
