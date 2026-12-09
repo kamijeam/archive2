@@ -169,24 +169,21 @@
       }
       /* the card shows no running time: title and play only */
       .player .ptime { display: none; }
+      /* the hairline is drawn by the wrapper; the real slider sits on top of it fully transparent, so no
+         browser can show its own knob (iPhone Safari draws one whatever the styles say), yet a finger
+         on the line still seeks */
+      .player .pwrap { position: relative; height: 22px; margin: 1px 0 0; --p: 0%; }
+      .player .pwrap::before, .player .pwrap::after {
+        content: ""; position: absolute; left: 0; top: 50%; height: 1px; margin-top: -0.5px; pointer-events: none;
+      }
+      .player .pwrap::before { right: 0; background: var(--pl-track); }
+      .player .pwrap::after { width: var(--p); background: var(--accent); }
       .player .pbar {
         -webkit-appearance: none; appearance: none;
-        display: block; width: 100%; height: 22px; margin: 1px 0 0; background: none;
-        --p: 0%;
+        position: absolute; inset: 0; display: block; width: 100%; height: 100%; margin: 0;
+        background: none; opacity: 0;
       }
-      /* a hairline only: no knob shows, but an invisible one keeps a finger-sized grip for seeking */
-      .player .pbar::-webkit-slider-runnable-track {
-        height: 1px; border-radius: 0;
-        background: linear-gradient(var(--accent), var(--accent)) 0 0 / var(--p) 100% no-repeat, var(--pl-track);
-      }
-      .player .pbar::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        width: 22px; height: 22px; margin-top: -10.5px; border-radius: 50%;
-        background: transparent;
-      }
-      .player .pbar::-moz-range-track { height: 1px; border-radius: 0; background: var(--pl-track); }
-      .player .pbar::-moz-range-progress { height: 1px; border-radius: 0; background: var(--accent); }
-      .player .pbar::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; }
+      .player .pbar::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; }
       /* loading (after sub.global): a hairline track at half strength, the fill grows from its left
          end; centred where the cloud's centre will be */
       .load {
@@ -293,7 +290,7 @@
           <svg class="i-pause" viewBox="0 0 10 12" aria-hidden="true"><rect x="0.5" y="0" width="3" height="12" rx="0.6"/><rect x="6.5" y="0" width="3" height="12" rx="0.6"/></svg>
         </button>
       </div>
-      <input class="pbar" id="pBar" type="range" min="0" max="1000" value="0" step="1" aria-label="再生位置" />
+      <div class="pwrap"><input class="pbar" id="pBar" type="range" min="0" max="1000" value="0" step="1" aria-label="再生位置" /></div>
     </div>
     <div class="drum wait" id="drum"><div class="ring" id="ring"></div></div>
     <div class="pull" id="pull"></div>
@@ -1108,7 +1105,7 @@
         function paint() {
           var d = au.duration, ok = isFinite(d) && d > 0, c = dragging && ok ? bar.value / 1000 * d : au.currentTime;
           if (ok && !dragging) bar.value = Math.round(c / d * 1000);
-          bar.style.setProperty('--p', (ok ? c / d * 100 : 0) + '%');
+          bar.parentNode.style.setProperty('--p', (ok ? c / d * 100 : 0) + '%');
           elTime.textContent = fmt(c) + (ok ? ' / ' + fmt(d) : '');
         }
         function play(url, sec, title) {
