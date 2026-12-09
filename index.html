@@ -168,21 +168,22 @@
       .player .ptime { display: none; }
       .player .pbar {
         -webkit-appearance: none; appearance: none;
-        display: block; width: 100%; height: 18px; margin: 4px 0 0; background: none;
+        display: block; width: 100%; height: 22px; margin: 1px 0 -3px; background: none;
         --p: 0%;
       }
+      /* a hairline only: no knob shows, but an invisible one keeps a finger-sized grip for seeking */
       .player .pbar::-webkit-slider-runnable-track {
-        height: 2px; border-radius: 1px;
+        height: 1px; border-radius: 0;
         background: linear-gradient(var(--accent), var(--accent)) 0 0 / var(--p) 100% no-repeat, var(--pl-track);
       }
       .player .pbar::-webkit-slider-thumb {
         -webkit-appearance: none;
-        width: 9px; height: 9px; margin-top: -3.5px; border-radius: 50%;
-        background: var(--accent);
+        width: 22px; height: 22px; margin-top: -10.5px; border-radius: 50%;
+        background: transparent;
       }
-      .player .pbar::-moz-range-track { height: 2px; border-radius: 1px; background: var(--pl-track); }
-      .player .pbar::-moz-range-progress { height: 2px; border-radius: 1px; background: var(--accent); }
-      .player .pbar::-moz-range-thumb { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--accent); }
+      .player .pbar::-moz-range-track { height: 1px; border-radius: 0; background: var(--pl-track); }
+      .player .pbar::-moz-range-progress { height: 1px; border-radius: 0; background: var(--accent); }
+      .player .pbar::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; }
       /* loading (after sub.global): a hairline track at half strength, the fill grows from its left
          end; centred where the cloud's centre will be */
       .load {
