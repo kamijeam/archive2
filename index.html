@@ -119,6 +119,76 @@
       }
       .box .jump:active { opacity: 0.6; }
       .box .jump svg { width: 6px; height: 7px; fill: currentColor; }
+      /* podcast player: a slim card made like the box, sitting between the genre wheel and the box;
+         the box rises above it while it is out */
+      :root { --pl-track: rgba(255, 255, 255, 0.18); }
+      html[data-theme="blue"] { --pl-track: rgba(0, 0, 0, 0.1); }
+      .player {
+        position: fixed;
+        left: 50%;
+        bottom: calc(70px + env(safe-area-inset-bottom));
+        z-index: 5;
+        width: min(520px, calc(100% - 32px));
+        box-sizing: border-box;
+        padding: 10px 14px 4px 16px;
+        background: var(--card);
+        -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
+        border-radius: 18px;
+        box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--card-edge);
+        opacity: 0;
+        transform: translate(-50%, 14px);
+        pointer-events: none;
+        transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+        touch-action: none;
+      }
+      .player.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+      .box { transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), bottom 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+      body.playing .box { bottom: calc(70px + var(--plh, 64px) + 8px + env(safe-area-inset-bottom)); }
+      .player .prow { display: flex; align-items: center; gap: 12px; }
+      .player button {
+        -webkit-appearance: none; appearance: none;
+        flex: 0 0 auto;
+        margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit;
+        display: flex; align-items: center; justify-content: center;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .player button:active { opacity: 0.6; }
+      .player .pp { width: 28px; height: 28px; margin-left: -6px; color: var(--accent); }
+      .player .pp svg { width: 13px; height: 15px; fill: currentColor; }
+      .player .pp .i-pause { display: none; }
+      .player.on .pp .i-play { display: none; }
+      .player.on .pp .i-pause { display: block; }
+      .player .pmid { flex: 1 1 auto; min-width: 0; }
+      .player .ptitle {
+        font-size: 13px; font-weight: 600; line-height: 1.5; letter-spacing: 0.01em;
+        color: var(--ink);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .player .ptime {
+        margin-top: 3px;
+        font-size: 11.5px; line-height: 1; letter-spacing: 0.08em;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .player .px { width: 28px; height: 28px; margin-right: -6px; color: var(--muted); }
+      .player .px svg { width: 10px; height: 10px; }
+      .player .pbar {
+        -webkit-appearance: none; appearance: none;
+        display: block; width: 100%; height: 18px; margin: 4px 0 0; background: none;
+        --p: 0%;
+      }
+      .player .pbar::-webkit-slider-runnable-track {
+        height: 2px; border-radius: 1px;
+        background: linear-gradient(var(--accent), var(--accent)) 0 0 / var(--p) 100% no-repeat, var(--pl-track);
+      }
+      .player .pbar::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 9px; height: 9px; margin-top: -3.5px; border-radius: 50%;
+        background: var(--accent);
+      }
+      .player .pbar::-moz-range-track { height: 2px; border-radius: 1px; background: var(--pl-track); }
+      .player .pbar::-moz-range-progress { height: 2px; border-radius: 1px; background: var(--accent); }
+      .player .pbar::-moz-range-thumb { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--accent); }
       /* loading (after sub.global): a hairline track at half strength, the fill grows from its left
          end; centred where the cloud's centre will be */
       .load {
@@ -213,6 +283,22 @@
     <div class="topcap"></div>
     <div class="load" id="load"><i></i></div>
     <div class="box" id="box"></div>
+    <div class="player" id="player" aria-label="再生中のエピソード">
+      <div class="prow">
+        <button type="button" class="pp" id="pPlay" aria-label="再生">
+          <svg class="i-play" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>
+          <svg class="i-pause" viewBox="0 0 10 12" aria-hidden="true"><rect x="0.5" y="0" width="3" height="12" rx="0.6"/><rect x="6.5" y="0" width="3" height="12" rx="0.6"/></svg>
+        </button>
+        <div class="pmid">
+          <div class="ptitle" id="pTitle"></div>
+          <div class="ptime" id="pTime">0:00</div>
+        </div>
+        <button type="button" class="px" id="pClose" aria-label="閉じる">
+          <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>
+        </button>
+      </div>
+      <input class="pbar" id="pBar" type="range" min="0" max="1000" value="0" step="1" aria-label="再生位置" />
+    </div>
     <div class="drum wait" id="drum"><div class="ring" id="ring"></div></div>
     <div class="pull" id="pull"></div>
     <div class="srch" id="srch">
@@ -283,11 +369,12 @@
           if (!d) return;
           /* podcast episodes open on Spotify, videos on YouTube; both at the moment of the note */
           var v = d.url || 'https://www.youtube.com/watch?v=' + encodeURIComponent(d.id || '');
+          if (d.audio) { p[11] = d.audio; p[12] = 0; p[13] = d.title; }
           if (p[8] < 0) { p[4] = d.title; p[5] = d.flow; if (d.id) { p[9] = v; p[10] = '0:00'; } }
           else if (d.entries[p[8]]) {
             var e = d.entries[p[8]];
             p[5] = e.text;
-            if (d.id && e.sec != null) { p[9] = d.url ? v + '?t=' + e.sec : v + '&t=' + e.sec + 's'; p[10] = e.t || ''; }
+            if (d.id && e.sec != null) { p[9] = d.url ? v + '?t=' + e.sec : v + '&t=' + e.sec + 's'; p[10] = e.t || ''; p[12] = e.sec; }
           }
         });
       }).catch(function () {}).then(finishLoad);
@@ -926,6 +1013,64 @@
       }
       box.addEventListener('pointerup', boxUp);
       box.addEventListener('pointercancel', boxUp);
+
+      /* ---------- podcast player: a podcast note's link plays the episode here, from that moment ---------- */
+      var player = document.getElementById('player');
+      (function () {
+        var bPlay = document.getElementById('pPlay'), bClose = document.getElementById('pClose');
+        var elTitle = document.getElementById('pTitle'), elTime = document.getElementById('pTime');
+        var bar = document.getElementById('pBar');
+        var au = new Audio(); au.preload = 'metadata';
+        var src = '', dragging = false;
+        function fmt(s) {
+          s = Math.max(0, Math.floor(s || 0));
+          var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+          return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
+        }
+        function paint() {
+          var d = au.duration, ok = isFinite(d) && d > 0, c = dragging && ok ? bar.value / 1000 * d : au.currentTime;
+          if (ok && !dragging) bar.value = Math.round(c / d * 1000);
+          bar.style.setProperty('--p', (ok ? c / d * 100 : 0) + '%');
+          elTime.textContent = fmt(c) + (ok ? ' / ' + fmt(d) : '');
+        }
+        function play(url, sec, title) {
+          if (src !== url) { src = url; au.src = url + '#t=' + sec; }
+          else { try { au.currentTime = sec; } catch (err) { au.src = url + '#t=' + sec; } }
+          elTitle.textContent = title;
+          elTime.textContent = fmt(sec);
+          if ('mediaSession' in navigator && window.MediaMetadata) {
+            navigator.mediaSession.metadata = new MediaMetadata({ title: title, artist: 'ZSC POD' });
+          }
+          player.classList.add('show');
+          document.body.style.setProperty('--plh', player.offsetHeight + 'px');
+          document.body.classList.add('playing');
+          var pr = au.play(); if (pr && pr.catch) pr.catch(function () {});
+        }
+        box.addEventListener('click', function (e) {
+          var a = e.target.closest('.jump');
+          if (!a || sel < 0 || !P[sel][11]) return;
+          e.preventDefault();
+          play(P[sel][11], P[sel][12] || 0, P[sel][13] || '');
+        });
+        au.addEventListener('play', function () { player.classList.add('on'); bPlay.setAttribute('aria-label', '一時停止'); });
+        au.addEventListener('pause', function () { player.classList.remove('on'); bPlay.setAttribute('aria-label', '再生'); });
+        au.addEventListener('timeupdate', paint);
+        au.addEventListener('loadedmetadata', paint);
+        bPlay.addEventListener('click', function () {
+          if (au.paused) { var pr = au.play(); if (pr && pr.catch) pr.catch(function () {}); } else au.pause();
+        });
+        bClose.addEventListener('click', function () {
+          au.pause();
+          player.classList.remove('show');
+          document.body.classList.remove('playing');
+        });
+        bar.addEventListener('input', function () { dragging = true; paint(); });
+        bar.addEventListener('change', function () {
+          dragging = false;
+          if (isFinite(au.duration)) au.currentTime = bar.value / 1000 * au.duration;
+          paint();
+        });
+      })();
 
       /* ---------- search: pull down from the top; hits gather like a genre and are walked the same way ---------- */
       var srch = document.getElementById('srch'), pull = document.getElementById('pull');
