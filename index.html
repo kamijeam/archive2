@@ -1037,6 +1037,61 @@
       box.addEventListener('pointerup', boxUp);
       box.addEventListener('pointercancel', boxUp);
 
+      /* swipe the box down to put it away: the point is let go, as when tapping empty space. It works
+         from the top of the note (a long note scrolls first); the card follows the finger down */
+      var dn = null;
+      function dnStart(x, y) {
+        if (sel < 0 || !box.classList.contains('show')) return;
+        dn = { x: x, y: y, py: y, t: performance.now(), v: 0, dy: 0, on: false, top: box.scrollTop <= 0 };
+      }
+      function dnMove(x, y) {
+        if (!dn) return false;
+        var dx = x - dn.x, dy = y - dn.y;
+        if (!dn.on) {
+          if (!dn.top || (bx && bx.h)) { dn = null; return false; }
+          if (dy > 8 && dy > Math.abs(dx) * 1.2) dn.on = true;
+          else if (Math.abs(dx) > 10 || dy < -8) { dn = null; return false; }
+          else return false;
+        }
+        var now = performance.now(), dt = now - dn.t;
+        if (dt > 0) { dn.v = dn.v * 0.4 + ((y - dn.py) / dt) * 0.6; dn.py = y; dn.t = now; }
+        dn.dy = Math.max(0, dy);
+        box.style.transition = 'none';
+        box.style.transform = 'translate(-50%, ' + dn.dy + 'px)';
+        return true;
+      }
+      function dnEnd() {
+        if (!dn) return;
+        var d = dn; dn = null;
+        if (!d.on) return;
+        var v = performance.now() - d.t > 90 ? 0 : d.v;
+        if (d.dy > 70 || (d.dy > 14 && v > 0.35)) {
+          box.style.transition = 'transform 0.24s ease, opacity 0.24s ease';
+          box.style.transform = 'translate(-50%, ' + (d.dy + 60) + 'px)';
+          box.style.opacity = 0;
+          setTimeout(function () {
+            box.style.transition = 'none';
+            closeBox();
+            box.style.transform = ''; box.style.opacity = '';
+            box.offsetWidth;
+            box.style.transition = '';
+          }, 250);
+          return;
+        }
+        box.style.transition = 'transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)';
+        box.style.transform = '';
+        setTimeout(function () { if (!dn) box.style.transition = ''; }, 320);
+      }
+      /* fingers: touch events, so the pull can stop the note's own scrolling once it is taken */
+      box.addEventListener('touchstart', function (e) { if (e.touches.length === 1) dnStart(e.touches[0].clientX, e.touches[0].clientY); else dn = null; }, { passive: true });
+      box.addEventListener('touchmove', function (e) { if (dn && dnMove(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
+      box.addEventListener('touchend', dnEnd);
+      box.addEventListener('touchcancel', dnEnd);
+      /* a mouse drags the same way */
+      box.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') dnStart(e.clientX, e.clientY); });
+      window.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && dn) dnMove(e.clientX, e.clientY); });
+      window.addEventListener('pointerup', function (e) { if (e.pointerType === 'mouse') dnEnd(); });
+
       /* ---------- podcast player: a podcast note's link plays the episode here, from that moment ---------- */
       var player = document.getElementById('player');
       (function () {
